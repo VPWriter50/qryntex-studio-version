@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import {
+  ArrowRight,
   BookOpen,
   ChevronDown,
   ChevronUp,
@@ -34,6 +35,9 @@ export function ModuleGuideAndFaq({
             <BookOpen className="h-4 w-4" />
           </span>
           <div className="min-w-0">
+            <div className="text-[11px] font-mono text-indigo-600 dark:text-teal-400">
+              Interactive Module Guide · Real-World Use Cases · FAQs
+            </div>
             <h2 className="text-sm font-bold text-slate-900 dark:text-white truncate">
               {guide.title}
             </h2>
@@ -83,16 +87,27 @@ export function ModuleGuideAndFaq({
               })}
             </div>
 
-            {route !== 'quests' && (
-              <button
-                type="button"
-                onClick={() => onNavigate('quests')}
-                className="text-xs font-semibold text-indigo-600 dark:text-teal-400 hover:underline inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
-              >
-                <Trophy className="h-3.5 w-3.5" />
-                <span>Open Genesis Testnet Campaign →</span>
-              </button>
-            )}
+            <div className="flex items-center gap-3">
+              {route !== 'privacy' && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('privacy')}
+                  className="text-xs font-semibold text-slate-600 dark:text-slate-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Privacy Vault
+                </button>
+              )}
+              {route !== 'quests' && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('quests')}
+                  className="text-xs font-semibold text-indigo-600 dark:text-teal-400 hover:underline inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Trophy className="h-3.5 w-3.5" />
+                  <span>Open Genesis Testnet Campaign →</span>
+                </button>
+              )}
+            </div>
           </div>
 
           {activeTab === 'usecases' && (
@@ -106,16 +121,31 @@ export function ModuleGuideAndFaq({
                 return (
                   <div
                     key={uc.persona}
-                    className={`rounded-xl border bg-gradient-to-br p-4 space-y-2 ${accents[idx % accents.length]}`}
+                    className={`rounded-xl border bg-gradient-to-br p-4 flex flex-col justify-between gap-3 ${accents[idx % accents.length]}`}
                   >
-                    <div className="text-xs font-bold text-slate-900 dark:text-white">
-                      {uc.persona}
+                    <div className="space-y-2">
+                      <div className="text-xs font-bold text-slate-900 dark:text-white">
+                        {uc.persona}
+                      </div>
+                      <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        {uc.scenario}
+                      </p>
                     </div>
-                    <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                      {uc.scenario}
-                    </p>
-                    <div className="pt-1 border-t border-slate-200/70 dark:border-slate-800 text-[11px] font-semibold text-teal-700 dark:text-teal-300">
-                      Outcome: {uc.outcome}
+                    <div className="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-2">
+                      <div className="text-[11px] font-semibold text-teal-700 dark:text-teal-300">
+                        Outcome: {uc.outcome}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveTab('guide');
+                          window.scrollTo({ top: 0, behavior: 'smooth' });
+                        }}
+                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <span>Try This Flow</span>
+                        <ArrowRight className="h-3 w-3" />
+                      </button>
                     </div>
                   </div>
                 );

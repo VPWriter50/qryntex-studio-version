@@ -1,8 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
-import { Award, Layers, Package, ShieldAlert, TrendingUp } from 'lucide-react';
-import { DEFAULT_REGION_RULES, formatInr } from '../../lib/config';
-import { SEED_SYNTHETICS } from '../../lib/mock/seedData';
+import { Award, Package, RefreshCw, RotateCcw, ShieldAlert, TrendingUp } from 'lucide-react';
+import { DEFAULT_REGION_RULES, formatDisplayFiat } from '../../lib/config';
 import { useOnChainOneStore } from '../../store/useOnChainOneStore';
 import { ComplianceBadge, StatusTimeline } from '../ui/SharedPrimitives';
 
@@ -12,22 +11,29 @@ export function PaperTradingModule() {
   const {
     identity,
     synthCashTusd,
+    synthAssets,
     synthHoldings,
     regionFlags,
+    displayCurrency,
     tradeSynthetic,
+    tickSyntheticMarket,
+    resetPaperCash,
   } = useOnChainOneStore();
 
   const [unitsMap, setUnitsMap] = useState<Record<string, string>>({});
   const status = (regionFlags[identity.region] ?? DEFAULT_REGION_RULES[identity.region]).paperTrading;
 
   const portfolioUsd = synthHoldings.reduce((sum, h) => {
-    const asset = SEED_SYNTHETICS.find((a) => a.symbol === h.symbol);
+    const asset = synthAssets.find((a) => a.symbol === h.symbol);
     return sum + (asset ? asset.priceUsd * h.units : 0);
   }, 0);
 
+  const costBasisUsd = synthHoldings.reduce((sum, h) => sum + h.avgPriceUsd * h.units, 0);
+  const totalPnlUsd = portfolioUsd - costBasisUsd;
+
   const allocationData = useMemo(() => {
     const slices = synthHoldings.map((h, idx) => {
-      const asset = SEED_SYNTHETICS.find((a) => a.symbol === h.symbol);
+      const asset = synthAssets.find((a) => a.symbol === h.symbol);
       return {
         name: h.symbol,
         value: Number(((asset ? asset.priceUsd : h.avgPriceUsd) * h.units).toFixed(2)),
@@ -38,32 +44,48 @@ export function PaperTradingModule() {
       slices.push({ name: 'tUSD Cash', value: Number(synthCashTusd.toFixed(2)), color: '#06B6D4' });
     }
     return slices;
-  }, [synthHoldings, synthCashTusd]);
+  }, [synthHoldings, synthCashTusd, synthAssets]);
 
   return (
     <div className="space-y-6">
-      {/* Colorful Hero Header */}
+      {/* Colorful Hero Header — Zero-Pill Kicker */}
       <div className="rounded-2xl bg-gradient-to-r from-violet-600 via-indigo-600 to-cyan-600 p-6 text-white shadow-lg">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-semibold">
-                <TrendingUp className="h-3.5 w-3.5" />
-                Zero-Risk Portfolio Simulator
-              </span>
+            <div className="flex flex-wrap items-center gap-2 text-[11px] font-mono text-indigo-100">
+              <span>PaperTradingSynthEngine · Zero-Risk Simulator</span>
+              <span>·</span>
               <ComplianceBadge status={status} />
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="font-display text-2xl font-bold tracking-tight">
               Paper Trading & Synthetic Assets Sandbox
             </h1>
             <p className="text-xs text-indigo-100 max-w-2xl">
-              Practice building balanced synthetic index & commodity allocations using virtual tUSD test cash.
+              Practice building balanced synthetic index & commodity allocations using virtual tUSD test cash with live market tick simulation.
             </p>
           </div>
 
-          <div className="rounded-xl border border-amber-300/40 bg-amber-500/20 px-3.5 py-2 text-xs font-semibold text-amber-100 inline-flex items-center gap-1.5 whitespace-nowrap shrink-0">
-            <ShieldAlert className="h-4 w-4 shrink-0" />
-            <span>Simulated, no value, not securities</span>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <div className="rounded-xl border border-amber-300/40 bg-amber-500/20 px-3.5 py-2 text-xs font-semibold text-amber-100 inline-flex items-center gap-1.5 whitespace-nowrap">
+              <ShieldAlert className="h-4 w-4 shrink-0" />
+              <span>Simulated, no value, not securities</span>
+            </div>
+            <button
+              type="button"
+              onClick={tickSyntheticMarket}
+              className="h-9 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 px-3.5 text-xs font-bold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              <span>Simulate Tick</span>
+            </button>
+            <button
+              type="button"
+              onClick={resetPaperCash}
+              className="h-9 rounded-xl bg-white/15 border border-white/25 text-white hover:bg-white/25 px-3 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span>Reset Cash</span>
+            </button>
           </div>
         </div>
       </div>
@@ -76,16 +98,19 @@ export function PaperTradingModule() {
             {synthCashTusd.toLocaleString('en-IN')} tUSD
           </div>
           <div className="font-mono tabular-nums text-xs text-teal-600 dark:text-teal-400 mt-0.5">
-            ≈ {formatInr(synthCashTusd * 84.5)} (Sim)
+            ≈ {formatDisplayFiat(synthCashTusd * 84.5, displayCurrency)} (Sim)
           </div>
         </div>
         <div className="rounded-2xl border border-indigo-200/70 dark:border-indigo-500/30 bg-white dark:bg-slate-900 p-5">
-          <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Synthetic Holdings Value</div>
+          <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">Synthetic Holdings & Unrealized P&L</div>
           <div className="font-mono tabular-nums text-2xl font-bold mt-1 text-slate-900 dark:text-white">
-            ${portfolioUsd.toFixed(2)}
+            ${portfolioUsd.toFixed(2)}{' '}
+            <span className={`text-sm ${totalPnlUsd >= 0 ? 'text-teal-600 dark:text-teal-400' : 'text-red-500'}`}>
+              ({totalPnlUsd >= 0 ? '+' : ''}${totalPnlUsd.toFixed(2)})
+            </span>
           </div>
           <div className="font-mono tabular-nums text-xs text-teal-600 dark:text-teal-400 mt-0.5">
-            ≈ {formatInr(portfolioUsd * 84.5)} (Sim)
+            ≈ {formatDisplayFiat(portfolioUsd * 84.5, displayCurrency)} (Sim)
           </div>
         </div>
         <div className="rounded-2xl border border-violet-200/70 dark:border-violet-500/30 bg-white dark:bg-slate-900 p-5">
@@ -105,10 +130,10 @@ export function PaperTradingModule() {
               <TrendingUp className="h-4 w-4 text-indigo-500" />
               <span>Simulated Synthetic Market Feed</span>
             </div>
-            <span className="text-[11px] font-mono text-slate-400">Oracle Feed (Sim)</span>
+            <span className="text-[11px] font-mono text-slate-400">Mutable Oracle Feed (Sim)</span>
           </div>
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
-            {SEED_SYNTHETICS.map((a) => {
+            {synthAssets.map((a) => {
               const u = parseFloat(unitsMap[a.symbol] ?? '1') || 1;
               return (
                 <div key={a.symbol} className="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
@@ -122,8 +147,8 @@ export function PaperTradingModule() {
                         {a.changePct >= 0 ? '+' : ''}
                         {a.changePct}%
                       </span>
-                      <span className="ml-2 text-[10px] rounded bg-slate-100 dark:bg-slate-800 px-1.5 py-0.5 text-slate-500">
-                        {a.category}
+                      <span className="ml-2 text-[10px] font-sans text-slate-400">
+                        · {a.category}
                       </span>
                     </div>
                   </div>
@@ -196,14 +221,28 @@ export function PaperTradingModule() {
           </div>
 
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
-            <div className="text-sm font-bold text-slate-900 dark:text-white">Your Synthetic Holdings</div>
+            <div className="text-sm font-bold text-slate-900 dark:text-white">Your Synthetic Holdings & P&L</div>
             <div className="divide-y divide-slate-200 dark:divide-slate-800 text-xs">
-              {synthHoldings.map((h) => (
-                <div key={h.symbol} className="py-2 flex justify-between font-mono tabular-nums">
-                  <span className="font-semibold text-slate-900 dark:text-white">{h.symbol} ({h.units} units)</span>
-                  <span className="text-slate-500">Avg ${h.avgPriceUsd.toFixed(2)}</span>
-                </div>
-              ))}
+              {synthHoldings.map((h) => {
+                const live = synthAssets.find((a) => a.symbol === h.symbol)?.priceUsd ?? h.avgPriceUsd;
+                const pnlUsd = (live - h.avgPriceUsd) * h.units;
+                const pnlPct = h.avgPriceUsd > 0 ? ((live - h.avgPriceUsd) / h.avgPriceUsd) * 100 : 0;
+                return (
+                  <div key={h.symbol} className="py-2 flex items-center justify-between font-mono tabular-nums">
+                    <div>
+                      <div className="font-semibold text-slate-900 dark:text-white">
+                        {h.symbol} ({h.units} units)
+                      </div>
+                      <div className="text-[11px] text-slate-500">
+                        Avg ${h.avgPriceUsd.toFixed(2)} · Live ${live.toFixed(2)}
+                      </div>
+                    </div>
+                    <span className={pnlUsd >= 0 ? 'text-teal-600 dark:text-teal-400 font-semibold' : 'text-red-500 font-semibold'}>
+                      {pnlUsd >= 0 ? '+' : ''}${pnlUsd.toFixed(2)} ({pnlPct >= 0 ? '+' : ''}{pnlPct.toFixed(1)}%)
+                    </span>
+                  </div>
+                );
+              })}
             </div>
           </div>
 
@@ -213,7 +252,7 @@ export function PaperTradingModule() {
               ['#1 @priya.onchain', '+14.8% (Sim)'],
               ['#2 @rohan.onchain', '+11.2% (Sim)'],
               ['#3 @ananya.design', '+9.4% (Sim)'],
-              [`#4 @${identity.username}`, '+6.1% (Sim)'],
+              [`#4 @${identity.username}`, `${totalPnlUsd >= 0 ? '+' : ''}$${totalPnlUsd.toFixed(2)} (You)`],
             ].map(([name, ret]) => (
               <div key={name} className="flex justify-between text-xs font-mono tabular-nums py-1">
                 <span>{name}</span>
@@ -230,6 +269,7 @@ export function PaperTradingModule() {
 export function SupplyChainModule() {
   const {
     supplyInvoices,
+    displayCurrency,
     createSupplyInvoice,
     fundSupplyInvoice,
     settleSupplyInvoice,
@@ -247,15 +287,14 @@ export function SupplyChainModule() {
 
   return (
     <div className="space-y-6">
-      {/* Colorful Hero Header */}
+      {/* Colorful Hero Header — Zero-Pill Kicker */}
       <div className="rounded-2xl bg-gradient-to-r from-indigo-600 via-blue-600 to-amber-600 p-6 text-white shadow-lg">
         <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
           <div className="space-y-1.5">
-            <div className="inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-0.5 text-[11px] font-semibold">
-              <Layers className="h-3.5 w-3.5" />
-              3-Role Tokenized Trade Finance Demo
+            <div className="text-[11px] font-mono text-blue-100">
+              3-Role Tokenized Trade Finance Demo · Exporter · Financier · Buyer
             </div>
-            <h1 className="text-2xl font-bold tracking-tight">
+            <h1 className="font-display text-2xl font-bold tracking-tight">
               Supply Chain Invoice Finance Demo
             </h1>
             <p className="text-xs text-blue-100 max-w-2xl">
@@ -363,7 +402,7 @@ export function SupplyChainModule() {
                     Invoice {inv.id} · Exporter @{inv.exporterHandle} → Buyer @{inv.buyerHandle}
                   </div>
                   <div className="text-xs font-mono tabular-nums text-slate-500 mt-0.5">
-                    Face Value: {inv.faceValueTusd} tUSD ({formatInr(inv.faceValueTusd * 84.5)}) · Discount Offer: {inv.discountPriceTusd} tUSD (+{yieldPct}% Sim Yield) · Due: {inv.dueDate}
+                    Face Value: {inv.faceValueTusd} tUSD ({formatDisplayFiat(inv.faceValueTusd * 84.5, displayCurrency)}) · Discount Offer: {inv.discountPriceTusd} tUSD (+{yieldPct}% Sim Yield) · Due: {inv.dueDate}
                   </div>
                 </div>
                 <div className="flex gap-2">

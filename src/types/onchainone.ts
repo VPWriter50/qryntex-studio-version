@@ -1,8 +1,43 @@
-import { AssetSymbol, LanguageCode, RegionCode } from '../lib/config';
+import { AssetSymbol, DisplayCurrency, LanguageCode, RegionCode } from '../lib/config';
+
+export interface PrivacyPreferences {
+  telemetryOptIn: boolean;
+  leaderboardOptIn: boolean;
+  hideBalances: boolean;
+  strictAllowlistMode: boolean;
+}
+
+export type ModuleAdminStatus = 'Active' | 'Simulated' | 'Maintenance' | 'Disabled';
+
+export interface ModuleAdminConfig {
+  status: ModuleAdminStatus;
+  notice: string;
+  feeBpsOverride?: number;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  timestamp: string;
+  section: string;
+  action: string;
+  detail: string;
+}
+
+export interface AdminConfigState {
+  globalMaintenanceMode: boolean;
+  sponsoredGasEnabled: boolean;
+  faucetEnabled: boolean;
+  socialTasksEnabled: boolean;
+  homepageAnnouncement: string;
+  faucetDripAmounts: Record<AssetSymbol, number>;
+  moduleConfigs: Record<string, ModuleAdminConfig>;
+  corridorFeeOverrides: Record<string, number>;
+}
 
 export type RouteId =
   | 'onboarding'
   | 'home'
+  | 'money-account'
   | 'send-pay'
   | 'faucet'
   | 'freelancer'
@@ -38,6 +73,7 @@ export interface LedgerTx {
     | 'Transfer'
     | 'Payment Link'
     | 'Vault Deposit'
+    | 'Vault Withdraw'
     | 'Escrow Fund'
     | 'Escrow Release'
     | 'Payroll'
@@ -49,7 +85,8 @@ export interface LedgerTx {
     | 'Supply Chain'
     | 'Circle Contribution'
     | 'OCO Stake'
-    | 'Governance Vote';
+    | 'Governance Vote'
+    | 'Admin Override';
   title: string;
   plainReceipt: string;
   from: string;
@@ -246,7 +283,7 @@ export interface DexOrder {
   toAsset: AssetSymbol;
   amountIn: number;
   targetPrice: number;
-  status: 'Open' | 'Filled';
+  status: 'Open' | 'Filled' | 'Cancelled';
 }
 
 export interface MarketListing {
@@ -310,6 +347,48 @@ export interface QuestItem {
   targetRoute: RouteId;
 }
 
+export type SocialPlatform = 'twitter' | 'telegram' | 'linkedin';
+export type SocialActionKind = 'like' | 'repost' | 'comment';
+
+export interface SocialFollowTask {
+  id: string;
+  platform: SocialPlatform;
+  title: string;
+  channelHandle: string;
+  url: string;
+  description: string;
+  points: number;
+  userHandle: string;
+  verified: boolean;
+  verifiedAt?: string;
+}
+
+export interface SocialEngagementTask {
+  id: string;
+  kind: SocialActionKind;
+  title: string;
+  description: string;
+  minRequired: number;
+  count: number;
+  pointsPerAction: number;
+  milestoneBonusPts: number;
+  milestoneClaimed: boolean;
+  lastLoggedAt?: string;
+}
+
+export interface SocialPostItem {
+  id: string;
+  platform: SocialPlatform;
+  title: string;
+  excerpt: string;
+  publishedAt: string;
+  url: string;
+  likedByMe: boolean;
+  repostedByMe: boolean;
+  commentedByMe: boolean;
+  myCommentNote?: string;
+}
+
 export interface GovernanceProposal {
   id: string;
   title: string;
@@ -329,5 +408,6 @@ export interface UserIdentity {
   testConsentAccepted: boolean;
   language: LanguageCode;
   region: RegionCode;
+  displayCurrency?: DisplayCurrency;
   badges: string[];
 }

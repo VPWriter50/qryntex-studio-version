@@ -11,6 +11,24 @@ export interface ModuleGuideSpec {
 
 export const MODULE_GUIDES: Record<RouteId, ModuleGuideSpec> = {
   home: {
+    title: 'OnChainOne Home Hub Guide & Ecosystem Map',
+    subtitle: 'Your central platform overview connecting all 24 testnet modules, live balances, 8-layer Shared Core contracts, and the Admin Control Center.',
+    useCases: [
+      { persona: 'First-Time Explorer', scenario: 'Browses all 6 product pillars from one clean directory before picking a workflow.', outcome: 'Instant clarity on how everything connects.' },
+      { persona: 'Operator / Founder', scenario: 'Monitors live portfolio totals, block height, and launches /admin controls in one click.', outcome: 'Unified command view across the super-app.' },
+    ],
+    userGuideSteps: [
+      { step: '1. Check Account Snapshot & Masking', detail: 'View combined portfolio fiat value in your selected currency or mask numbers for privacy.' },
+      { step: '2. Filter the 24-Module Directory', detail: 'Filter by Core Account, Work & Ops, DEX & Markets, Credit & Tax, or Ecosystem.' },
+      { step: '3. Claim Faucet or Launch Money Account', detail: 'Use the top Hero buttons to mint test funds or open your full wallet workspace.' },
+    ],
+    testnetCampaignTip: 'Use the Home Hub directory to track which modules are Active or Simulated and jump directly into Genesis Campaign missions.',
+    faqs: [
+      { q: 'What is the difference between Home and Money Account?', a: 'Home is the platform-wide overview and module directory; Money Account is your dedicated multi-currency wallet, vaults, and guardrails workspace.' },
+      { q: 'Where do I control features manually?', a: 'Open Admin Control Center (/admin) from the sidebar, Home Hub, or footer to toggle modules and adjust any data live.' },
+    ],
+  },
+  'money-account': {
     title: 'Money Account Guide & Use Cases',
     subtitle: 'Your central non-custodial ERC-4337 smart account with INR equivalents, vaults, limits, and social recovery.',
     useCases: [
@@ -40,7 +58,7 @@ export const MODULE_GUIDES: Record<RouteId, ModuleGuideSpec> = {
       { persona: 'Creator / Café Owner', scenario: 'Displays printable handle QR or scans customer payment requests.', outcome: 'Instant confirmation and plain-language receipt.' },
     ],
     userGuideSteps: [
-      { step: '1. Pick Recipient or Scan QR', detail: 'Select a quick @contact chip or open the Camera Mock QR Scanner to auto-fill @chaishop.demo.' },
+      { step: '1. Pick Recipient or Scan QR', detail: 'Select a quick @contact chip or open the Camera Mock QR Scanner to auto-fill @localstore.demo.' },
       { step: '2. Enter Amount & Verify INR Value', detail: 'Check the automatic INR conversion and first-time recipient safety notice.' },
       { step: '3. Review & Confirm Transfer', detail: 'Use the two-step Safety Confirmation panel to finalize your simulated Passkey signature.' },
       { step: '4. Create Links & Schedules', detail: 'Mint a reusable Payment Link or schedule Weekly/Monthly smart-account transfers below.' },
@@ -129,19 +147,19 @@ export const MODULE_GUIDES: Record<RouteId, ModuleGuideSpec> = {
     ],
   },
   merchant: {
-    title: 'Merchant Gateway & Demo Chai Shop Guide',
+    title: 'Merchant Gateway & Demo Storefront Guide',
     subtitle: 'Accept instant stablecoin checkouts with embeddable HTML snippets, webhook delivery logs, escrow refunds, and dunning.',
     useCases: [
-      { persona: 'Local Café (Demo Chai Shop)', scenario: 'Sells Masala Chai & Bun Maska at zero card-network MDR fees.', outcome: 'Instant tINR settlement + plain receipt.' },
+      { persona: 'Local Café (Demo Merchant Store)', scenario: 'Sells artisan coffee & studio combos at zero card-network MDR fees.', outcome: 'Instant tINR settlement + plain receipt.' },
       { persona: 'SaaS Product Builder', scenario: 'Tracks recurring Active / Past Due / Dunning subscriptions + webhooks.', outcome: 'Automated billing recovery visibility.' },
     ],
     userGuideSteps: [
-      { step: '1. Buy from Demo Chai Shop', detail: 'Click "Buy with OnChainOne" on Kadak Masala Chai or any item to simulate a live checkout.' },
+      { step: '1. Buy from Demo Merchant Store', detail: 'Click "Buy with OnChainOne" on Artisan Espresso Roast or any item to simulate a live checkout.' },
       { step: '2. Inspect Orders & Webhooks', detail: 'See your order settle immediately and check the 200 OK checkout.completed webhook event.' },
       { step: '3. Test Escrow Refund & Dunning', detail: 'Refund an order back to your wallet or click a subscription status chip to cycle Active → Past Due → Dunning.' },
       { step: '4. Copy Embed Snippet & Export CSV', detail: 'Grab the HTML widget snippet or download your Settlement Report CSV.' },
     ],
-    testnetCampaignTip: 'Completing a Demo Chai Shop purchase verifies Quest Q-3 (+200 Season Points).',
+    testnetCampaignTip: 'Completing a Demo Merchant Store purchase verifies Quest Q-3 (+200 Season Points).',
     faqs: [
       { q: 'How do merchants integrate OnChainOne?', a: 'Copy the <onchainone-checkout> web component snippet and subscribe to signed webhook events.' },
       { q: 'Are refunds supported?', a: 'Yes, escrow-backed checkouts support 1-click refund settlement back to the buyer handle.' },
@@ -303,20 +321,21 @@ export const MODULE_GUIDES: Record<RouteId, ModuleGuideSpec> = {
     ],
   },
   quests: {
-    title: 'Genesis Testnet Campaign & Detailed Guides',
-    subtitle: 'Structured 4-Track campaign with live progress rings, verifiable quests, claimable builder badges, referrals, and step-by-step walkthroughs.',
+    title: 'Genesis Testnet Campaign, Social Tasks & Detailed Guides',
+    subtitle: 'Structured 4-Track campaign, Twitter/Telegram/LinkedIn social follows, recurring 3x+ Like/Repost/Comment missions, claimable badges, and referrals.',
     useCases: [
       { persona: 'Testnet Explorer', scenario: 'Follows guided missions across payments, escrow, remittance, and DEX.', outcome: 'Earns Season Points & verifiable Testnet Badges.' },
-      { persona: 'Community Ambassador', scenario: 'Shares referral link and verifies anti-bot human score rules.', outcome: 'Action-verified referral points.' },
+      { persona: 'Community Ambassador', scenario: 'Follows X (Twitter), Telegram, and LinkedIn, and regularly likes, reposts, and comments at least 3+ times.', outcome: 'Unlocks the Community Voice Badge plus ongoing streak points.' },
     ],
     userGuideSteps: [
-      { step: '1. Follow the 4 Campaign Tracks', detail: 'Complete missions inside Core Money, Work & Escrow, Cross-Border FX, and Ecosystem Integrity.' },
-      { step: '2. Jump Directly to Modules', detail: 'Click "Go & Test" on any uncompleted mission to execute it live.' },
-      { step: '3. Claim Track Completion Badges', detail: 'Once a track reaches 100%, claim your simulated achievement badge onto your Identity Profile.' },
-      { step: '4. Invite Peers Safely', detail: 'Copy your referral URL or simulate a verified peer completion.' },
+      { step: '1. Follow Official Channels', detail: 'Follow OnChainOne on Twitter (X), Telegram, and LinkedIn and verify your handle for instant points.' },
+      { step: '2. Like, Repost & Comment (3x+ Minimum)', detail: 'Regularly like, repost, and comment on official campaign posts at least 3 times each to hit milestone bonuses—and keep going beyond 3x for recurring points.' },
+      { step: '3. Complete the 4 Product Tracks', detail: 'Run missions inside Core Money, Work & Escrow, Cross-Border FX, and Ecosystem Integrity.' },
+      { step: '4. Claim Badges & Invite Peers Safely', detail: 'Claim track and community badges onto your Identity Profile and share your referral link.' },
     ],
-    testnetCampaignTip: 'You are in the Campaign Hub! Finish all 5 core quests and claim at least 1 Track Badge.',
+    testnetCampaignTip: 'Follow all 3 channels (Twitter, Telegram, LinkedIn) and hit at least 3 Likes, 3 Reposts, and 3 Comments to unlock the Genesis Community Voice Badge!',
     faqs: [
+      { q: 'Why do Like, Repost, and Comment tasks ask for 3 times and more?', a: 'Consistent community participation matters more than one-off clicks. Hitting 3/3 unlocks the milestone bonus, and every additional check-in beyond 3 continues earning recurring Season Points.' },
       { q: 'Do Season Points equal an airdrop promise or token sale?', a: 'No. There is no token sale and Season Points are strictly testnet recognition metrics.' },
       { q: 'How are referrals protected against bots?', a: 'Points only credit after the referred user reaches a verified Human Score and completes an on-chain test action.' },
     ],
@@ -402,18 +421,20 @@ export const MODULE_GUIDES: Record<RouteId, ModuleGuideSpec> = {
     ],
   },
   admin: {
-    title: 'Compliance & Regional Admin Console Guide',
-    subtitle: 'Interactive geo-flag matrix across all 14 global regions, sanctions screening tester, and global incident banner control.',
+    title: 'Platform Admin Control Center Guide',
+    subtitle: '8-tab manual operations center covering all 24 modules, balance mint/burn, faucet drips, escrow overrides, DEX/FX tuning, block injection, and 14-region flags.',
     useCases: [
-      { persona: 'Compliance / Risk Officer', scenario: 'Tests toggling feature status badges, screening blocked addresses, and broadcasting maintenance banners.', outcome: 'Immediate operational governance simulation.' },
+      { persona: 'Founder / Platform Operator', scenario: 'Controls module availability, adjusts faucet amounts, resolves disputes, and exports full system snapshots.', outcome: 'Complete manual control over every workflow.' },
+      { persona: 'Compliance & Risk Officer', scenario: 'Manages sanctions lists, toggles 14-region matrices, and publishes global maintenance/incident banners.', outcome: 'Immediate operational governance.' },
     ],
     userGuideSteps: [
-      { step: '1. Inspect All 14 Region Flags', detail: 'Click any badge in the 14-region table to toggle Available ↔ Simulated.' },
-      { step: '2. Run Sanctions Screen Check', detail: 'Test sanctioned.demo vs any clean @handle.' },
-      { step: '3. Toggle Global Incident Banner', detail: 'Publish or clear an emergency alert strip across the entire app.' },
+      { step: '1. Toggle Modules & Global Switches', detail: 'Use Overview & Modules (24) tabs to enable/pause sections or set inline notices.' },
+      { step: '2. Mint/Burn Balances & Configure Faucet', detail: 'Adjust any test asset balance, vault APY, or daily faucet drip in Treasury & Faucet.' },
+      { step: '3. Override Escrow, DEX, Markets & Campaign', detail: 'Manually settle disputes, tune pool APRs, shock synthetic prices, or inject Explorer blocks.' },
     ],
-    testnetCampaignTip: 'Try testing the incident banner and sanctions check to verify safety guardrails work end-to-end.',
+    testnetCampaignTip: 'Every manual Admin override is logged inside the Audit & Snapshots tab for full traceability.',
     faqs: [
+      { q: 'What happens if I turn on Global Maintenance Mode?', a: 'All user routes show a maintenance screen while /admin stays unlocked so you can revert anytime.' },
       { q: 'Why are all 14 regions unlocked in this build?', a: 'Per product policy, testnet access is open across IND, EU, UAE, UK, MALAY, JAP, SKOREA, HK, AUS, NZ, SINGAPORE, USA, CANADA, and LATAM.' },
     ],
   },
@@ -426,12 +447,22 @@ export const MODULE_GUIDES: Record<RouteId, ModuleGuideSpec> = {
     faqs: [{ q: 'Is this final legal text?', a: 'No, it is marked "Template — requires legal review".' }],
   },
   privacy: {
-    title: 'Privacy Policy Guide',
-    subtitle: 'Local browser storage disclosure confirming zero private-key or real KYC collection.',
-    useCases: [{ persona: 'Privacy Reviewer', scenario: 'Verifies localStorage-only data handling.', outcome: 'Zero external PII transmission.' }],
-    userGuideSteps: [{ step: '1. Review Local Persistence', detail: 'All demo records stay inside your browser localStorage.' }],
-    testnetCampaignTip: 'Zero personal documents are requested in any campaign mission.',
-    faqs: [{ q: 'Is any real KYC uploaded here?', a: 'No, never.' }],
+    title: 'Privacy Policy & Client-Side Data Vault Guide',
+    subtitle: 'Full 7-section privacy framework with live localStorage byte inventory, granular consent toggles, JSON export, and 1-click erasure.',
+    useCases: [
+      { persona: 'Privacy-Conscious Tester', scenario: 'Inspects exact bytes stored in browser localStorage and enables Balance Masking + Strict Allowlist Mode.', outcome: 'Zero external PII or raw key exposure.' },
+      { persona: 'Global Compliance Reviewer', scenario: 'Verifies India DPDP, EU/UK GDPR, UAE PDPL, and Singapore PDPA alignment across 14 regions.', outcome: 'Clear data-minimization architecture.' },
+    ],
+    userGuideSteps: [
+      { step: '1. Audit Browser Storage Inventory', detail: 'Check live record counts and KB stored inside your localStorage vault.' },
+      { step: '2. Toggle Granular Privacy Controls', detail: 'Enable Balance Privacy Masking, Strict Allowlist Mode, or Leaderboard Opt-In live.' },
+      { step: '3. Export or Erase Local Data', detail: 'Download a portable JSON archive or execute 1-click Right-to-Erasure wipe.' },
+    ],
+    testnetCampaignTip: 'Zero personal documents, Aadhaar/PAN, or seed phrases are ever requested in any campaign mission.',
+    faqs: [
+      { q: 'Does OnChainOne send my wallet data to external analytics servers?', a: 'No. All simulated account state resides strictly in your browser localStorage under your control.' },
+      { q: 'What does Erase All Local Data do?', a: 'It deletes local testnet storage and resets privacy preferences back to clean defaults.' },
+    ],
   },
   risk: {
     title: 'Risk Disclosure Guide',

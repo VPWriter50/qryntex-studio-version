@@ -16,20 +16,25 @@ import {
   ArrowUpRight,
   Briefcase,
   CheckCircle2,
+  Download,
   Droplets,
+  Eye,
+  EyeOff,
   Lock,
   PiggyBank,
   Plus,
   QrCode,
   Shield,
+  ShieldCheck,
   Trophy,
   Users,
   Wallet,
 } from 'lucide-react';
 import {
   ASSET_LIST,
+  AssetSymbol,
   DEFAULT_REGION_RULES,
-  formatInr,
+  formatDisplayFiat,
   normalizeRegionCode,
   toInr,
 } from '../../lib/config';
@@ -37,16 +42,6 @@ import { getCopy } from '../../lib/i18n/translations';
 import { LedgerTx } from '../../types/onchainone';
 import { useOnChainOneStore } from '../../store/useOnChainOneStore';
 import { BalanceCard, ComplianceBadge } from '../ui/SharedPrimitives';
-
-const ACCOUNT_VELOCITY_SERIES = [
-  { day: 'Mon', inrK: 42 },
-  { day: 'Tue', inrK: 68 },
-  { day: 'Wed', inrK: 55 },
-  { day: 'Thu', inrK: 94 },
-  { day: 'Fri', inrK: 118 },
-  { day: 'Sat', inrK: 142 },
-  { day: 'Sun', inrK: 165 },
-];
 
 export function HomeMoneyModule({
   onOpenReceipt,
@@ -65,10 +60,17 @@ export function HomeMoneyModule({
     dailySpendingLimitInr,
     dailySpentInr,
     allowlistHandles,
+    displayCurrency,
+    privacyPrefs,
+    setPrivacyPref,
     navigate,
     depositVault,
+    withdrawVault,
+    createVault,
     approveSubAccountRequest,
+    createSubAccount,
     addGuardian,
+    simulateRecoveryVote,
     setDailyLimitInr,
     toggleAllowlist,
     claimDailyFaucet,
@@ -77,16 +79,27 @@ export function HomeMoneyModule({
 
   const t = getCopy();
   const [tab, setTab] = useState<'activity' | 'vaults' | 'controls' | 'subaccounts' | 'recovery' | 'topup'>('activity');
+  const [activityFilter, setActivityFilter] = useState<'All' | 'Transfer' | 'Escrow' | 'Payroll' | 'DEX' | 'Remittance'>('All');
   const [vaultAmounts, setVaultAmounts] = useState<Record<string, string>>({
     'VLT-01': '100',
     'VLT-02': '5000',
   });
+  const [newVaultName, setNewVaultName] = useState('');
+  const [newVaultAsset, setNewVaultAsset] = useState<AssetSymbol>('tINR');
+  const [newVaultGoal, setNewVaultGoal] = useState('25000');
+
+  const [newSubName, setNewSubName] = useState('');
+  const [newSubRole, setNewSubRole] = useState<'Family' | 'Business'>('Family');
+  const [newSubAsset, setNewSubAsset] = useState<AssetSymbol>('tINR');
+  const [newSubThreshold, setNewSubThreshold] = useState('3000');
+
   const [newGuardianName, setNewGuardianName] = useState('');
   const [newGuardianHandle, setNewGuardianHandle] = useState('');
   const [newAllowHandle, setNewAllowHandle] = useState('');
   const [limitInput, setLimitInput] = useState(String(dailySpendingLimitInr));
   const [upiDemoAmount, setUpiDemoAmount] = useState('2500');
 
+  const masked = privacyPrefs.hideBalances;
   const totalInr = ASSET_LIST.reduce((sum, a) => sum + toInr(a.symbol, balances[a.symbol]), 0);
   const vaultsTotalInr = vaults.reduce((sum, v) => sum + toInr(v.asset, v.balance), 0);
   const completedQuests = quests.filter((q) => q.completed).length;
@@ -109,6 +122,57 @@ export function HomeMoneyModule({
     [balances, totalInr]
   );
 
+  // Dynamic 7-day volume curve combining baseline + live ledger transactions
+  const velocitySeries = useMemo(() => {
+    const todayExtraK = Math.round(
+      transactions.slice(0, 8).reduce((s, tx) => s + tx.inrEquivalent, 0) / 1000
+    );
+    return [
+      { day: 'Mon', inrK: 42 },
+      { day: 'Tue', inrK: 68 },
+      { day: 'Wed', inrK: 55 },
+      { day: 'Thu', inrK: 94 },
+      { day: 'Fri', inrK: 118 },
+      { day: 'Sat', inrK: 142 },
+      { day: 'Today', inrK: Math.max(120, todayExtraK) },
+    ];
+  }, [transactions]);
+
+  const filteredTransactions = useMemo(() => {
+    if (activityFilter === 'All') return transactions;
+    if (activityFilter === 'Transfer') {
+      return transactions.filter(
+        (tx) => tx.type === 'Transfer' || tx.type === 'Faucet' || tx.type === 'Merchant Checkout' || tx.type === 'Payment Link' || tx.type === 'Vault Deposit' || tx.type === 'Vault Withdraw'
+      );
+    }
+    if (activityFilter === 'Escrow') {
+      return transactions.filter((tx) => tx.type === 'Escrow Fund' || tx.type === 'Escrow Release');
+    }
+    if (activityFilter === 'Payroll') {
+      return transactions.filter((tx) => tx.type === 'Payroll' || tx.type === 'Stream Claim');
+    }
+    if (activityFilter === 'DEX') {
+      return transactions.filter((tx) => tx.type === 'DEX Swap' || tx.type === 'Liquidity');
+    }
+    return transactions.filter((tx) => tx.type === 'Remittance');
+  }, [transactions, activityFilter]);
+
+  function exportActivityCsv() {
+    const header = 'ID,Type,Title,From,To,Amount,Asset,INR_Equivalent,Timestamp,Hash';
+    const rows = filteredTransactions.map(
+      (tx) =>
+        `${tx.id},"${tx.type}","${tx.title.replace(/"/g, '""')}",${tx.from},${tx.to},${tx.amount},${tx.asset},${tx.inrEquivalent.toFixed(2)},"${tx.timestamp}",${tx.txHash}`
+    );
+    const blob = new Blob([[header, ...rows].join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `onchainone-activity-${identity.username}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    addToast('Downloaded testnet activity CSV', 'success');
+  }
+
   return (
     <div className="space-y-6">
       {/* Colorful Money Account Hero Banner */}
@@ -122,12 +186,22 @@ export function HomeMoneyModule({
               <span>·</span>
               <span>Region: {regionCode} (Open Access)</span>
             </div>
-            <div className="font-mono tabular-nums text-3xl sm:text-4xl font-bold tracking-tight">
-              {formatInr(totalInr)}
+            <div className="flex items-center gap-3">
+              <h1 className="font-display font-mono tabular-nums text-3xl sm:text-4xl font-bold tracking-tight">
+                {masked ? '••••••' : formatDisplayFiat(totalInr, displayCurrency)}
+              </h1>
+              <button
+                type="button"
+                onClick={() => setPrivacyPref('hideBalances', !masked)}
+                aria-label={masked ? 'Reveal balance' : 'Hide balance'}
+                className="h-8 w-8 rounded-lg bg-white/15 hover:bg-white/25 inline-flex items-center justify-center text-white cursor-pointer"
+              >
+                {masked ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
             </div>
             <div className="text-xs text-indigo-100 font-mono">
               @{identity.username} · {identity.smartAccountAddress.slice(0, 10)}...
-              {identity.smartAccountAddress.slice(-6)} · {t.totalBalanceInr}
+              {identity.smartAccountAddress.slice(-6)} · Display: {displayCurrency}
             </div>
           </div>
 
@@ -185,14 +259,16 @@ export function HomeMoneyModule({
           <div className="text-xs font-semibold text-indigo-600 dark:text-indigo-400">
             Savings Vaults (Sim)
           </div>
-          <div className="font-mono text-2xl font-bold">{formatInr(vaultsTotalInr)}</div>
+          <div className="font-mono tabular-nums text-2xl font-bold">
+            {masked ? '••••••' : formatDisplayFiat(vaultsTotalInr, displayCurrency)}
+          </div>
           <div className="text-[11px] text-slate-500">{vaults.length} active auto-yield goals</div>
         </div>
         <div className="rounded-2xl border border-teal-200 dark:border-teal-900/50 bg-white dark:bg-slate-900 p-4 space-y-1">
           <div className="text-xs font-semibold text-teal-600 dark:text-teal-400">
             Daily Limit Safety Used
           </div>
-          <div className="font-mono text-2xl font-bold">{limitPct}%</div>
+          <div className="font-mono tabular-nums text-2xl font-bold">{limitPct}%</div>
           <div className="h-1.5 rounded-full bg-slate-100 dark:bg-slate-800 overflow-hidden">
             <div className="h-full bg-teal-500 rounded-full" style={{ width: `${limitPct}%` }} />
           </div>
@@ -201,17 +277,17 @@ export function HomeMoneyModule({
           <div className="text-xs font-semibold text-violet-600 dark:text-violet-400">
             Human Integrity Score
           </div>
-          <div className="font-mono text-2xl font-bold">{identity.humanScore} / 100</div>
+          <div className="font-mono tabular-nums text-2xl font-bold">{identity.humanScore} / 100</div>
           <div className="text-[11px] text-slate-500">Passkey + {guardians.length} Social Guardians</div>
         </div>
         <div className="rounded-2xl border border-amber-200 dark:border-amber-900/50 bg-white dark:bg-slate-900 p-4 space-y-1">
           <div className="text-xs font-semibold text-amber-600 dark:text-amber-400">
             Testnet Campaign Quests
           </div>
-          <div className="font-mono text-2xl font-bold">
+          <div className="font-mono tabular-nums text-2xl font-bold">
             {completedQuests} / {quests.length}
           </div>
-          <div className="text-[11px] text-slate-500 font-mono">{seasonPoints} Season Points</div>
+          <div className="text-[11px] text-slate-500 font-mono tabular-nums">{seasonPoints} Season Points</div>
         </div>
       </div>
 
@@ -220,7 +296,7 @@ export function HomeMoneyModule({
         <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-5 space-y-3">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-sm font-bold">Portfolio Allocation (INR Share)</h2>
+              <h2 className="text-sm font-bold">Portfolio Allocation ({displayCurrency} Share)</h2>
               <p className="text-xs text-slate-500">Distribution across your 6 test assets</p>
             </div>
             <span className="font-mono text-xs font-semibold text-indigo-600 dark:text-teal-400">
@@ -249,7 +325,7 @@ export function HomeMoneyModule({
             </div>
             <div className="space-y-1.5 text-xs">
               {allocationData.map((item) => (
-                <div key={item.symbol} className="flex items-center justify-between font-mono">
+                <div key={item.symbol} className="flex items-center justify-between font-mono tabular-nums">
                   <span className="flex items-center gap-2">
                     <span
                       className="h-2.5 w-2.5 rounded-xs shrink-0"
@@ -272,13 +348,13 @@ export function HomeMoneyModule({
                 Payments, escrow releases, remittances & DEX test volume
               </p>
             </div>
-            <span className="font-mono text-xs font-semibold text-teal-600 dark:text-teal-400">
+            <span className="font-mono tabular-nums text-xs font-semibold text-teal-600 dark:text-teal-400">
               {transactions.length} Logged Txs
             </span>
           </div>
           <div className="h-44">
             <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={ACCOUNT_VELOCITY_SERIES}>
+              <AreaChart data={velocitySeries}>
                 <XAxis dataKey="day" tick={{ fontSize: 11 }} stroke="#64748B" />
                 <YAxis tick={{ fontSize: 11 }} stroke="#64748B" />
                 <Tooltip />
@@ -340,19 +416,45 @@ export function HomeMoneyModule({
 
         <div className="p-5">
           {tab === 'activity' && (
-            <div className="space-y-3">
-              <div className="flex items-center justify-between text-xs text-slate-500">
-                <span>Click any row for a plain-language receipt & mock explorer proof.</span>
-                <button
-                  type="button"
-                  onClick={() => navigate('explorer')}
-                  className="font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
-                >
-                  Open Full Block Explorer →
-                </button>
+            <div className="space-y-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(['All', 'Transfer', 'Escrow', 'Payroll', 'DEX', 'Remittance'] as const).map((cat) => (
+                    <button
+                      key={cat}
+                      type="button"
+                      onClick={() => setActivityFilter(cat)}
+                      className={`h-8 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                        activityFilter === cat
+                          ? 'bg-indigo-600 text-white'
+                          : 'border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                      }`}
+                    >
+                      {cat}
+                    </button>
+                  ))}
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={exportActivityCsv}
+                    className="h-8 rounded-lg border border-slate-200 dark:border-slate-700 px-3 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    <Download className="h-3.5 w-3.5" />
+                    <span>Export CSV</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => navigate('explorer')}
+                    className="text-xs font-semibold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                  >
+                    Open Full Explorer →
+                  </button>
+                </div>
               </div>
+
               <div className="divide-y divide-slate-200 dark:divide-slate-800">
-                {transactions.slice(0, 8).map((tx) => (
+                {filteredTransactions.slice(0, 10).map((tx) => (
                   <button
                     key={tx.id}
                     type="button"
@@ -369,10 +471,12 @@ export function HomeMoneyModule({
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-mono tabular-nums text-sm font-bold text-slate-900 dark:text-white">
-                        {tx.amount.toLocaleString('en-IN', { maximumFractionDigits: 4 })} {tx.asset}
+                        {masked
+                          ? `•••• ${tx.asset}`
+                          : `${tx.amount.toLocaleString('en-IN', { maximumFractionDigits: 4 })} ${tx.asset}`}
                       </div>
-                      <div className="font-mono text-[11px] text-teal-600 dark:text-teal-400">
-                        ≈ {formatInr(tx.inrEquivalent)}
+                      <div className="font-mono tabular-nums text-[11px] text-teal-600 dark:text-teal-400">
+                        {masked ? '≈ ••••' : `≈ ${formatDisplayFiat(tx.inrEquivalent, displayCurrency)}`}
                       </div>
                     </div>
                   </button>
@@ -382,95 +486,171 @@ export function HomeMoneyModule({
           )}
 
           {tab === 'vaults' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {vaults.map((v) => {
-                const pct = Math.min(100, Math.round((v.balance / v.goalAmount) * 100));
-                return (
-                  <div
-                    key={v.id}
-                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 space-y-3"
-                  >
-                    <div className="flex items-start justify-between gap-2">
-                      <div>
-                        <div className="text-sm font-bold text-slate-900 dark:text-white">
-                          {v.name}
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {vaults.map((v) => {
+                  const pct = Math.min(100, Math.round((v.balance / v.goalAmount) * 100));
+                  return (
+                    <div
+                      key={v.id}
+                      className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 space-y-3"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div className="text-sm font-bold text-slate-900 dark:text-white">
+                            {v.name}
+                          </div>
+                          <div className="text-xs text-teal-600 dark:text-teal-400 font-semibold">
+                            Simulated Yield: {v.simApyPct}% · Round-ups:{' '}
+                            {v.roundUpEnabled ? 'On' : 'Off'}
+                          </div>
                         </div>
-                        <div className="text-xs text-teal-600 dark:text-teal-400 font-semibold">
-                          Simulated Yield: {v.simApyPct}% · Round-ups:{' '}
-                          {v.roundUpEnabled ? 'On' : 'Off'}
-                        </div>
+                        <span className="font-mono tabular-nums text-xs font-bold">{pct}%</span>
                       </div>
-                      <span className="font-mono text-xs font-bold">{pct}%</span>
-                    </div>
 
-                    <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
-                      <div className="h-full bg-gradient-to-r from-indigo-500 to-teal-500 rounded-full" style={{ width: `${pct}%` }} />
-                    </div>
+                      <div className="h-2 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                        <div className="h-full bg-gradient-to-r from-indigo-500 to-teal-500 rounded-full" style={{ width: `${pct}%` }} />
+                      </div>
 
-                    <div className="flex justify-between text-xs font-mono text-slate-600 dark:text-slate-300">
-                      <span>
-                        Saved: {v.balance.toLocaleString('en-IN')} {v.asset}
-                      </span>
-                      <span>
-                        Goal: {v.goalAmount.toLocaleString('en-IN')} {v.asset}
-                      </span>
-                    </div>
+                      <div className="flex justify-between text-xs font-mono tabular-nums text-slate-600 dark:text-slate-300">
+                        <span>
+                          Saved: {masked ? '••••' : v.balance.toLocaleString('en-IN')} {v.asset}
+                        </span>
+                        <span>
+                          Goal: {v.goalAmount.toLocaleString('en-IN')} {v.asset}
+                        </span>
+                      </div>
 
-                    <div className="flex items-center gap-2 pt-1">
-                      <input
-                        type="number"
-                        value={vaultAmounts[v.id] ?? '100'}
-                        onChange={(e) =>
-                          setVaultAmounts((s) => ({ ...s, [v.id]: e.target.value }))
-                        }
-                        className="flex-1 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 font-mono text-xs"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => depositVault(v.id, parseFloat(vaultAmounts[v.id] || '0'))}
-                        className="h-9 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        Deposit {v.asset}
-                      </button>
+                      <div className="flex flex-wrap items-center gap-2 pt-1">
+                        <input
+                          type="number"
+                          value={vaultAmounts[v.id] ?? '100'}
+                          onChange={(e) =>
+                            setVaultAmounts((s) => ({ ...s, [v.id]: e.target.value }))
+                          }
+                          className="w-28 flex-1 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 font-mono text-xs"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => depositVault(v.id, parseFloat(vaultAmounts[v.id] || '0'))}
+                          className="h-9 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Deposit {v.asset}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => withdrawVault(v.id, parseFloat(vaultAmounts[v.id] || '0'))}
+                          className="h-9 rounded-lg border border-slate-300 dark:border-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Withdraw
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                );
-              })}
+                  );
+                })}
+              </div>
+
+              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 space-y-3">
+                <div className="text-xs font-bold">Create New Goal Vault (ERC-4626 Sim)</div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    value={newVaultName}
+                    onChange={(e) => setNewVaultName(e.target.value)}
+                    placeholder="Goal name (e.g., Studio Equipment)"
+                    className="sm:col-span-2 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs"
+                  />
+                  <select
+                    value={newVaultAsset}
+                    onChange={(e) => setNewVaultAsset(e.target.value as AssetSymbol)}
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 text-xs font-semibold"
+                  >
+                    <option value="tINR">tINR</option>
+                    <option value="tUSD">tUSD</option>
+                    <option value="tAED">tAED</option>
+                  </select>
+                  <input
+                    type="number"
+                    value={newVaultGoal}
+                    onChange={(e) => setNewVaultGoal(e.target.value)}
+                    placeholder="Goal amount"
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-mono text-xs"
+                  />
+                </div>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (newVaultName.trim()) {
+                      createVault(newVaultName.trim(), newVaultAsset, parseFloat(newVaultGoal) || 10000);
+                      setNewVaultName('');
+                    }
+                  }}
+                  className="h-9 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-4 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Create Vault</span>
+                </button>
+              </div>
             </div>
           )}
 
           {tab === 'controls' && (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div className="space-y-3">
-                <div className="flex items-center gap-2 text-sm font-bold">
-                  <Lock className="h-4 w-4 text-indigo-500" />
-                  <span>{t.spendingLimit}</span>
+              <div className="space-y-4">
+                <div className="space-y-3">
+                  <div className="flex items-center gap-2 text-sm font-bold">
+                    <Lock className="h-4 w-4 text-indigo-500" />
+                    <span>{t.spendingLimit}</span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Protects your smart account from oversized transfers. Used today:{' '}
+                    <span className="font-mono tabular-nums font-semibold text-slate-800 dark:text-slate-200">
+                      {formatDisplayFiat(dailySpentInr, displayCurrency)} / {formatDisplayFiat(dailySpendingLimitInr, displayCurrency)}
+                    </span>
+                  </p>
+                  <div className="flex gap-2">
+                    <input
+                      type="number"
+                      value={limitInput}
+                      onChange={(e) => setLimitInput(e.target.value)}
+                      className="flex-1 h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-mono text-sm"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const val = parseFloat(limitInput);
+                        if (val > 0) {
+                          setDailyLimitInr(val);
+                          addToast(`Daily limit updated to ${formatDisplayFiat(val, displayCurrency)}`, 'success');
+                        }
+                      }}
+                      className="h-10 rounded-lg bg-indigo-600 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                    >
+                      Update Limit
+                    </button>
+                  </div>
                 </div>
-                <p className="text-xs text-slate-500">
-                  Protects your smart account from oversized transfers. Used today:{' '}
-                  <span className="font-mono font-semibold text-slate-800 dark:text-slate-200">
-                    {formatInr(dailySpentInr)} / {formatInr(dailySpendingLimitInr)}
-                  </span>
-                </p>
-                <div className="flex gap-2">
-                  <input
-                    type="number"
-                    value={limitInput}
-                    onChange={(e) => setLimitInput(e.target.value)}
-                    className="flex-1 h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-mono text-sm"
-                  />
+
+                <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 flex items-center justify-between gap-4">
+                  <div className="space-y-0.5">
+                    <div className="flex items-center gap-1.5 text-xs font-bold">
+                      <ShieldCheck className="h-4 w-4 text-teal-500" />
+                      <span>Strict Allowlist Guard</span>
+                    </div>
+                    <p className="text-[11px] text-slate-500">
+                      Block sends to unverified recipients not in your allowlist.
+                    </p>
+                  </div>
                   <button
                     type="button"
-                    onClick={() => {
-                      const val = parseFloat(limitInput);
-                      if (val > 0) {
-                        setDailyLimitInr(val);
-                        addToast(`Daily limit updated to ${formatInr(val)}`, 'success');
-                      }
-                    }}
-                    className="h-10 rounded-lg bg-indigo-600 text-white px-4 text-xs font-semibold cursor-pointer"
+                    onClick={() => setPrivacyPref('strictAllowlistMode', !privacyPrefs.strictAllowlistMode)}
+                    className={`h-8 rounded-lg px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer ${
+                      privacyPrefs.strictAllowlistMode
+                        ? 'bg-teal-600 text-white'
+                        : 'border border-slate-300 dark:border-slate-700 text-slate-600 dark:text-slate-300'
+                    }`}
                   >
-                    Update Limit
+                    {privacyPrefs.strictAllowlistMode ? 'Enabled' : 'Disabled'}
                   </button>
                 </div>
               </div>
@@ -507,7 +687,7 @@ export function HomeMoneyModule({
                         setNewAllowHandle('');
                       }
                     }}
-                    className="h-9 rounded-lg border border-slate-300 dark:border-slate-700 px-3 text-xs font-semibold cursor-pointer"
+                    className="h-9 rounded-lg border border-slate-300 dark:border-slate-700 px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     Add
                   </button>
@@ -517,66 +697,128 @@ export function HomeMoneyModule({
           )}
 
           {tab === 'subaccounts' && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {subAccounts.map((sa) => (
-                <div
-                  key={sa.id}
-                  className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 space-y-2.5"
-                >
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2 text-sm font-bold">
-                      <Users className="h-4 w-4 text-indigo-500" />
-                      <span>{sa.name}</span>
-                    </div>
-                    <span className="text-[11px] font-semibold text-slate-500">{sa.role}</span>
-                  </div>
-                  <div className="font-mono text-lg font-bold">
-                    {sa.balance.toLocaleString('en-IN')} {sa.allowanceAsset}{' '}
-                    <span className="text-xs font-normal text-teal-600 dark:text-teal-400">
-                      (≈ {formatInr(toInr(sa.allowanceAsset, sa.balance))})
-                    </span>
-                  </div>
-                  <div className="text-xs text-slate-500">
-                    Approval threshold: {sa.approvalThreshold} {sa.allowanceAsset}
-                  </div>
-                  {sa.pendingApprovalAmount ? (
-                    <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 flex items-center justify-between gap-2 text-xs">
-                      <div>
-                        <div className="font-semibold text-amber-800 dark:text-amber-200">
-                          Pending Approval: {sa.pendingApprovalAmount} {sa.allowanceAsset}
-                        </div>
-                        <div className="text-amber-700/80 dark:text-amber-300/80">
-                          {sa.pendingReason}
-                        </div>
+            <div className="space-y-5">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {subAccounts.map((sa) => (
+                  <div
+                    key={sa.id}
+                    className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-4 space-y-2.5"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div className="flex items-center gap-2 text-sm font-bold">
+                        <Users className="h-4 w-4 text-indigo-500" />
+                        <span>{sa.name}</span>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => approveSubAccountRequest(sa.id)}
-                        className="h-8 rounded-lg bg-indigo-600 text-white px-3 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
-                      >
-                        Approve
-                      </button>
+                      <span className="text-[11px] font-semibold text-slate-500">{sa.role}</span>
                     </div>
-                  ) : (
-                    <div className="text-xs text-teal-600 dark:text-teal-400 flex items-center gap-1">
-                      <CheckCircle2 className="h-3.5 w-3.5" />
-                      <span>No pending approval requests</span>
+                    <div className="font-mono tabular-nums text-lg font-bold">
+                      {masked ? '••••' : sa.balance.toLocaleString('en-IN')} {sa.allowanceAsset}{' '}
+                      <span className="text-xs font-normal text-teal-600 dark:text-teal-400">
+                        ({masked ? '≈ ••••' : `≈ ${formatDisplayFiat(toInr(sa.allowanceAsset, sa.balance), displayCurrency)}`})
+                      </span>
                     </div>
-                  )}
+                    <div className="text-xs text-slate-500">
+                      Approval threshold: {sa.approvalThreshold} {sa.allowanceAsset}
+                    </div>
+                    {sa.pendingApprovalAmount ? (
+                      <div className="rounded-lg border border-amber-500/30 bg-amber-500/10 p-3 flex items-center justify-between gap-2 text-xs">
+                        <div>
+                          <div className="font-semibold text-amber-800 dark:text-amber-200">
+                            Pending Approval: {sa.pendingApprovalAmount} {sa.allowanceAsset}
+                          </div>
+                          <div className="text-amber-700/80 dark:text-amber-300/80">
+                            {sa.pendingReason}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => approveSubAccountRequest(sa.id)}
+                          className="h-8 rounded-lg bg-indigo-600 text-white px-3 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          Approve
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="text-xs text-teal-600 dark:text-teal-400 flex items-center gap-1">
+                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <span>No pending approval requests</span>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+
+              <div className="rounded-xl border border-dashed border-slate-300 dark:border-slate-700 p-4 space-y-3">
+                <div className="text-xs font-bold">Create Family or Business Sub-Account</div>
+                <div className="grid grid-cols-1 sm:grid-cols-4 gap-2">
+                  <input
+                    type="text"
+                    value={newSubName}
+                    onChange={(e) => setNewSubName(e.target.value)}
+                    placeholder="Sub-account label"
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs"
+                  />
+                  <select
+                    value={newSubRole}
+                    onChange={(e) => setNewSubRole(e.target.value as 'Family' | 'Business')}
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 text-xs font-semibold"
+                  >
+                    <option value="Family">Family</option>
+                    <option value="Business">Business</option>
+                  </select>
+                  <select
+                    value={newSubAsset}
+                    onChange={(e) => setNewSubAsset(e.target.value as AssetSymbol)}
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 text-xs font-semibold"
+                  >
+                    <option value="tINR">tINR</option>
+                    <option value="tUSD">tUSD</option>
+                    <option value="tAED">tAED</option>
+                  </select>
+                  <input
+                    type="number"
+                    value={newSubThreshold}
+                    onChange={(e) => setNewSubThreshold(e.target.value)}
+                    placeholder="Threshold"
+                    className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-mono text-xs"
+                  />
                 </div>
-              ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (newSubName.trim()) {
+                      createSubAccount(newSubName.trim(), newSubRole, newSubAsset, parseFloat(newSubThreshold) || 2000);
+                      setNewSubName('');
+                    }
+                  }}
+                  className="h-9 rounded-lg bg-indigo-600 text-white px-4 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  <span>Create Sub-Account</span>
+                </button>
+              </div>
             </div>
           )}
 
           {tab === 'recovery' && (
             <div className="space-y-4">
-              <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300">
-                <Shield className="h-4 w-4 text-teal-500 shrink-0 mt-0.5" />
-                <span>
-                  2-of-{Math.max(2, guardians.length)} Social Recovery Guardians can rotate your
-                  device passkey if your phone is lost. Zero seed phrases ever exist.
-                </span>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-start gap-2.5 text-xs text-slate-600 dark:text-slate-300 max-w-2xl">
+                  <Shield className="h-4 w-4 text-teal-500 shrink-0 mt-0.5" />
+                  <span>
+                    2-of-{Math.max(2, guardians.length)} Social Recovery Guardians can rotate your
+                    device passkey if your phone is lost. Zero seed phrases ever exist.
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={simulateRecoveryVote}
+                  className="h-9 rounded-lg bg-teal-600 hover:bg-teal-700 text-white px-3.5 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  Simulate 2-of-{Math.max(2, guardians.length)} Recovery Drill
+                </button>
               </div>
+
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 {guardians.map((g) => (
                   <div
@@ -615,7 +857,7 @@ export function HomeMoneyModule({
                       setNewGuardianHandle('');
                     }
                   }}
-                  className="h-9 rounded-lg bg-indigo-600 text-white px-4 text-xs font-semibold inline-flex items-center justify-center gap-1 cursor-pointer"
+                  className="h-9 rounded-lg bg-indigo-600 text-white px-4 text-xs font-semibold inline-flex items-center justify-center gap-1 whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Plus className="h-3.5 w-3.5" />
                   <span>Add Guardian</span>
@@ -648,7 +890,7 @@ export function HomeMoneyModule({
                 <button
                   type="button"
                   onClick={claimDailyFaucet}
-                  className="h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 text-xs font-semibold cursor-pointer"
+                  className="h-10 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Simulate Partner UPI Mint (Faucet Drip)
                 </button>

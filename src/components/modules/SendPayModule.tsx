@@ -9,8 +9,9 @@ import {
   QrCode,
   Send,
   ShieldAlert,
+  Split,
 } from 'lucide-react';
-import { AssetSymbol, formatInr, toInr } from '../../lib/config';
+import { AssetSymbol, formatDisplayFiat, toInr } from '../../lib/config';
 import { useOnChainOneStore } from '../../store/useOnChainOneStore';
 import { AmountInput, AssetSelect } from '../ui/SharedPrimitives';
 
@@ -21,8 +22,11 @@ export function SendPayModule() {
     paymentLinks,
     scheduledPayments,
     allowlistHandles,
+    displayCurrency,
+    privacyPrefs,
     sendTransfer,
     createPaymentLink,
+    createSplitBill,
     payPaymentLink,
     addScheduledPayment,
     addToast,
@@ -31,15 +35,28 @@ export function SendPayModule() {
   const [toHandle, setToHandle] = useState('ananya.design');
   const [asset, setAsset] = useState<AssetSymbol>('tINR');
   const [amount, setAmount] = useState('250');
-  const [memo, setMemo] = useState('Chai & design sprint split');
+  const [memo, setMemo] = useState('Coffee & design sprint split');
   const [confirmStep, setConfirmStep] = useState(false);
   const [sending, setSending] = useState(false);
   const [scannerOpen, setScannerOpen] = useState(false);
 
+  // Custom Receive QR Parameters
+  const [qrAmount, setQrAmount] = useState('450');
+  const [qrAsset, setQrAsset] = useState<AssetSymbol>('tINR');
+  const [qrMemo, setQrMemo] = useState('Design coffee split');
+
+  // Shareable Payment Links
   const [linkTitle, setLinkTitle] = useState('Freelance UI Quick Deposit');
   const [linkAmount, setLinkAmount] = useState('120');
   const [linkAsset, setLinkAsset] = useState<AssetSymbol>('tUSD');
 
+  // Group Split Bill
+  const [splitTitle, setSplitTitle] = useState('Team Lunch & Coffee Split');
+  const [splitTotal, setSplitTotal] = useState('1200');
+  const [splitAsset, setSplitAsset] = useState<AssetSymbol>('tINR');
+  const [splitHandles, setSplitHandles] = useState('ananya.design, rohan.dev, priya.qa');
+
+  // Recurring & Scheduled
   const [schedTo, setSchedTo] = useState('family.aarav');
   const [schedAmount, setSchedAmount] = useState('1500');
   const [schedAsset, setSchedAsset] = useState<AssetSymbol>('tINR');
@@ -48,6 +65,17 @@ export function SendPayModule() {
   const numAmount = parseFloat(amount) || 0;
   const cleanHandle = toHandle.trim().replace(/^@/, '');
   const isKnownContact = allowlistHandles.includes(cleanHandle);
+
+  const parsedSplitHandles = splitHandles
+    .split(',')
+    .map((h) => h.trim().replace(/^@/, ''))
+    .filter(Boolean);
+  const perPersonSplit =
+    parsedSplitHandles.length > 0
+      ? Number(((parseFloat(splitTotal) || 0) / parsedSplitHandles.length).toFixed(2))
+      : 0;
+
+  const customQrUri = `onchainone://pay/@${identity.username}?amount=${qrAmount || '0'}&asset=${qrAsset}&memo=${encodeURIComponent(qrMemo || 'Transfer')}`;
 
   async function handleConfirmSend() {
     setSending(true);
@@ -65,9 +93,12 @@ export function SendPayModule() {
     <div className="space-y-6">
       <div className="rounded-2xl border border-cyan-200 dark:border-cyan-900/50 bg-gradient-to-r from-cyan-600 via-indigo-600 to-violet-600 text-white p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-2xl font-bold">Send, Receive, QR & Payment Links</h1>
+          <div className="text-[11px] font-mono text-cyan-100 mb-1">
+            PaymentRouterAndStreams · Gas: Sponsored · Mode: Non-Custodial Testnet
+          </div>
+          <h1 className="font-display text-2xl font-bold">Send, Receive, QR, Split Bills & Payment Links</h1>
           <p className="text-xs text-cyan-100 mt-1">
-            Instant @username transfers, simulated QR scan, payment links, and recurring schedules · Gas: Sponsored.
+            Instant @username transfers, custom-amount QR URI, group split bills, and recurring schedules.
           </p>
         </div>
         <button
@@ -105,7 +136,7 @@ export function SendPayModule() {
           </div>
           <div className="flex flex-wrap gap-2">
             {[
-              { label: 'Scan @chaishop.demo (₹180)', to: 'chaishop.demo', amt: '180', sym: 'tINR' as const },
+              { label: 'Scan @localstore.demo (₹180)', to: 'localstore.demo', amt: '180', sym: 'tINR' as const },
               { label: 'Scan @ananya.design (50 tUSD)', to: 'ananya.design', amt: '50', sym: 'tUSD' as const },
             ].map((qr) => (
               <button
@@ -118,7 +149,7 @@ export function SendPayModule() {
                   setScannerOpen(false);
                   addToast(`Scanned QR for @${qr.to}`, 'success');
                 }}
-                className="h-9 rounded-lg bg-teal-600 hover:bg-teal-700 px-3 text-xs font-semibold cursor-pointer"
+                className="h-9 rounded-lg bg-teal-600 hover:bg-teal-700 px-3 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
               >
                 {qr.label}
               </button>
@@ -139,7 +170,7 @@ export function SendPayModule() {
           <div className="flex flex-wrap gap-2">
             {[
               { label: '@ananya.design', val: 'ananya.design' },
-              { label: '@chaishop.demo', val: 'chaishop.demo' },
+              { label: '@localstore.demo', val: 'localstore.demo' },
               { label: '@dubai.sender', val: 'dubai.sender' },
               { label: 'Test Blocked Address', val: 'sanctioned.demo' },
             ].map((c) => (
@@ -196,8 +227,9 @@ export function SendPayModule() {
             <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 flex items-start gap-2 text-xs text-amber-800 dark:text-amber-200">
               <ShieldAlert className="h-4 w-4 shrink-0 mt-0.5" />
               <span>
-                First-time or non-allowlisted recipient <strong>@{cleanHandle}</strong>. Verify
-                spelling before confirming.
+                {privacyPrefs.strictAllowlistMode
+                  ? `Strict Allowlist Guard is active: @${cleanHandle} must be added to your allowlist in Money Account → Limits before sending.`
+                  : `First-time or non-allowlisted recipient @${cleanHandle}. Verify spelling before confirming.`}
               </span>
             </div>
           )}
@@ -206,10 +238,10 @@ export function SendPayModule() {
             <button
               type="button"
               onClick={() => setConfirmStep(true)}
-              className="w-full h-11 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:opacity-95 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+              className="w-full h-11 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:opacity-95 text-white text-sm font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Send className="h-4 w-4" />
-              <span>Review Transfer ({formatInr(toInr(asset, numAmount))})</span>
+              <span>Review Transfer ({formatDisplayFiat(toInr(asset, numAmount), displayCurrency)})</span>
             </button>
           ) : (
             <div className="rounded-xl border border-indigo-300 dark:border-indigo-700 bg-indigo-50/70 dark:bg-indigo-950/30 p-4 space-y-3">
@@ -219,8 +251,8 @@ export function SendPayModule() {
               </div>
               <p className="text-xs text-slate-700 dark:text-slate-300">
                 Send{' '}
-                <strong className="font-mono">
-                  {numAmount} {asset} (≈ {formatInr(toInr(asset, numAmount))})
+                <strong className="font-mono tabular-nums">
+                  {numAmount} {asset} (≈ {formatDisplayFiat(toInr(asset, numAmount), displayCurrency)})
                 </strong>{' '}
                 to <strong className="font-mono">@{cleanHandle}</strong>. Test funds only;
                 transfers cannot be reversed once settled on simulated chain.
@@ -230,14 +262,14 @@ export function SendPayModule() {
                   type="button"
                   disabled={sending}
                   onClick={handleConfirmSend}
-                  className="flex-1 h-10 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold cursor-pointer"
+                  className="flex-1 h-10 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {sending ? 'Signing with Passkey...' : 'Confirm & Sign Transfer'}
                 </button>
                 <button
                   type="button"
                   onClick={() => setConfirmStep(false)}
-                  className="h-10 rounded-lg border border-slate-300 dark:border-slate-700 px-4 text-xs font-semibold cursor-pointer"
+                  className="h-10 rounded-lg border border-slate-300 dark:border-slate-700 px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Cancel
                 </button>
@@ -248,8 +280,34 @@ export function SendPayModule() {
 
         <div className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-6 space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold">Receive & Instant Merchant QR</h2>
+            <h2 className="text-base font-bold">Receive & Custom Amount QR</h2>
             <QrCode className="h-4 w-4 text-indigo-500" />
+          </div>
+
+          <div className="grid grid-cols-3 gap-2">
+            <input
+              type="number"
+              value={qrAmount}
+              onChange={(e) => setQrAmount(e.target.value)}
+              placeholder="Amount"
+              className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 font-mono text-xs"
+            />
+            <select
+              value={qrAsset}
+              onChange={(e) => setQrAsset(e.target.value as AssetSymbol)}
+              className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 text-xs font-semibold"
+            >
+              <option value="tINR">tINR</option>
+              <option value="tUSD">tUSD</option>
+              <option value="tAED">tAED</option>
+            </select>
+            <input
+              type="text"
+              value={qrMemo}
+              onChange={(e) => setQrMemo(e.target.value)}
+              placeholder="Memo"
+              className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2.5 text-xs"
+            />
           </div>
 
           <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-5 flex flex-col items-center text-center space-y-3">
@@ -273,23 +331,84 @@ export function SendPayModule() {
               <rect x="76" y="84" width="28" height="28" fill="#0D9488" rx="3" />
             </svg>
             <div className="font-mono text-sm font-bold text-slate-900 dark:text-white">
-              @{identity.username}
+              @{identity.username} · {qrAmount || '0'} {qrAsset}
             </div>
-            <div className="font-mono text-[11px] text-slate-500 break-all">
-              {identity.smartAccountAddress}
+            <div className="font-mono text-[10.5px] text-slate-500 break-all">
+              {customQrUri}
             </div>
             <button
               type="button"
               onClick={() => {
-                navigator.clipboard?.writeText(`onchainone://pay/@${identity.username}`);
-                addToast('Copied payment handle QR URI', 'success');
+                navigator.clipboard?.writeText(customQrUri);
+                addToast('Copied custom payment QR URI', 'success');
               }}
-              className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold inline-flex items-center gap-1.5 cursor-pointer"
+              className="h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 px-3 text-xs font-semibold inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Copy className="h-3.5 w-3.5" />
-              <span>Copy Handle & Request URI</span>
+              <span>Copy Request QR URI</span>
             </button>
           </div>
+        </div>
+      </div>
+
+      {/* Group Split Bill Builder */}
+      <div className="rounded-2xl border border-indigo-200 dark:border-indigo-900/50 bg-white dark:bg-slate-900 p-6 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-base font-bold">
+            <Split className="h-4 w-4 text-indigo-500" />
+            <span>Group Split Bill Links</span>
+          </div>
+          <span className="font-mono tabular-nums text-xs font-semibold text-teal-600 dark:text-teal-400">
+            {parsedSplitHandles.length} participants · {perPersonSplit} {splitAsset} each
+          </span>
+        </div>
+
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <input
+            type="text"
+            value={splitTitle}
+            onChange={(e) => setSplitTitle(e.target.value)}
+            placeholder="Split bill description"
+            className="sm:col-span-4 h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 text-xs"
+          />
+          <input
+            type="number"
+            value={splitTotal}
+            onChange={(e) => setSplitTotal(e.target.value)}
+            placeholder="Total amount"
+            className="sm:col-span-2 h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-mono text-xs"
+          />
+          <select
+            value={splitAsset}
+            onChange={(e) => setSplitAsset(e.target.value as AssetSymbol)}
+            className="sm:col-span-2 h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-2 text-xs font-semibold"
+          >
+            <option value="tINR">tINR</option>
+            <option value="tUSD">tUSD</option>
+            <option value="tAED">tAED</option>
+          </select>
+          <input
+            type="text"
+            value={splitHandles}
+            onChange={(e) => setSplitHandles(e.target.value)}
+            placeholder="Comma-separated @handles"
+            className="sm:col-span-4 h-10 rounded-lg border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 font-mono text-xs"
+          />
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <span className="text-xs text-slate-500">
+            Generates individual shareable payment links for each participant automatically.
+          </span>
+          <button
+            type="button"
+            onClick={() =>
+              createSplitBill(splitTitle, parseFloat(splitTotal) || 100, splitAsset, parsedSplitHandles)
+            }
+            className="h-10 rounded-lg bg-gradient-to-r from-indigo-600 to-teal-600 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
+          >
+            Dispatch {parsedSplitHandles.length} Split Links
+          </button>
         </div>
       </div>
 
@@ -329,7 +448,7 @@ export function SendPayModule() {
           <button
             type="button"
             onClick={() => createPaymentLink(linkTitle, parseFloat(linkAmount) || 50, linkAsset)}
-            className="h-9 rounded-lg bg-indigo-600 text-white px-4 text-xs font-semibold cursor-pointer"
+            className="h-9 rounded-lg bg-indigo-600 text-white px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             Create Payment Link
           </button>
@@ -339,8 +458,8 @@ export function SendPayModule() {
               <div key={pl.id} className="py-2.5 flex items-center justify-between gap-2 text-xs">
                 <div className="min-w-0">
                   <div className="font-semibold truncate">{pl.title}</div>
-                  <div className="font-mono text-slate-500">
-                    {pl.amount} {pl.asset} (≈ {formatInr(toInr(pl.asset, pl.amount))}) · @{pl.recipientHandle}
+                  <div className="font-mono tabular-nums text-slate-500">
+                    {pl.amount} {pl.asset} (≈ {formatDisplayFiat(toInr(pl.asset, pl.amount), displayCurrency)}) · @{pl.recipientHandle}
                   </div>
                 </div>
                 <div className="flex items-center gap-2 shrink-0">
@@ -348,7 +467,7 @@ export function SendPayModule() {
                     <button
                       type="button"
                       onClick={() => payPaymentLink(pl.id)}
-                      className="h-8 rounded-lg bg-teal-600 text-white px-3 font-semibold cursor-pointer"
+                      className="h-8 rounded-lg bg-teal-600 text-white px-3 font-semibold whitespace-nowrap shrink-0 cursor-pointer"
                     >
                       Pay Link
                     </button>
@@ -412,7 +531,7 @@ export function SendPayModule() {
                 schedCadence
               )
             }
-            className="h-9 rounded-lg border border-slate-300 dark:border-slate-700 px-4 text-xs font-semibold cursor-pointer"
+            className="h-9 rounded-lg border border-slate-300 dark:border-slate-700 px-4 text-xs font-semibold whitespace-nowrap shrink-0 cursor-pointer"
           >
             Schedule Smart-Account Pull
           </button>
@@ -426,7 +545,7 @@ export function SendPayModule() {
                   </div>
                   <div className="text-slate-500">Next execution: {sp.nextRun}</div>
                 </div>
-                <div className="font-mono font-bold">
+                <div className="font-mono tabular-nums font-bold">
                   {sp.amount} {sp.asset}
                 </div>
               </div>

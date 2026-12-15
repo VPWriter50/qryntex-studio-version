@@ -12,34 +12,51 @@ import {
   ASSETS,
   AssetSymbol,
   FeatureStatus,
-  formatInr,
+  formatDisplayFiat,
   TESTNET_BANNER_TEXT,
   toInr,
 } from '../../lib/config';
 import { LedgerTx } from '../../types/onchainone';
 import { useOnChainOneStore } from '../../store/useOnChainOneStore';
 
-export function TestnetBanner({ onFaucetClick }: { onFaucetClick?: () => void }) {
+export function TestnetBanner({
+  onFaucetClick,
+  onPrivacyClick,
+}: {
+  onFaucetClick?: () => void;
+  onPrivacyClick?: () => void;
+}) {
   const { identity, incidentBanner } = useOnChainOneStore();
   return (
     <div className="w-full">
-      <div className="bg-gradient-to-r from-amber-500/15 via-indigo-500/10 to-teal-500/15 border-b border-amber-500/25 px-4 py-1.5 text-[11.5px] text-amber-900 dark:text-amber-200 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-medium">
+      <div className="bg-gradient-to-r from-amber-500/15 via-indigo-500/10 to-teal-500/15 border-b border-amber-500/25 px-3 sm:px-4 py-1 text-[11px] text-amber-900 dark:text-amber-200 flex items-center justify-between gap-2">
+        <div className="flex items-center gap-1.5 font-medium min-w-0">
           <AlertTriangle className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400 shrink-0" />
-          <span>{TESTNET_BANNER_TEXT}</span>
-          <span className="hidden sm:inline text-slate-600 dark:text-slate-300">
+          <span className="truncate">{TESTNET_BANNER_TEXT}</span>
+          <span className="hidden md:inline text-slate-600 dark:text-slate-300 shrink-0">
             · Gas: Sponsored · Region: {identity.region} (Open Access)
           </span>
         </div>
-        {onFaucetClick && (
-          <button
-            type="button"
-            onClick={onFaucetClick}
-            className="font-semibold text-indigo-700 dark:text-teal-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
-          >
-            Get Test Funds →
-          </button>
-        )}
+        <div className="flex items-center gap-3 shrink-0">
+          {onPrivacyClick && (
+            <button
+              type="button"
+              onClick={onPrivacyClick}
+              className="hidden sm:inline font-semibold text-slate-700 dark:text-slate-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Privacy Vault
+            </button>
+          )}
+          {onFaucetClick && (
+            <button
+              type="button"
+              onClick={onFaucetClick}
+              className="font-semibold text-indigo-700 dark:text-teal-300 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              Get Test Funds →
+            </button>
+          )}
+        </div>
       </div>
 
       {incidentBanner && (
@@ -78,8 +95,10 @@ export function BalanceCard({
   sharePct?: number;
   onClick?: () => void;
 }) {
+  const { displayCurrency, privacyPrefs } = useOnChainOneStore();
   const meta = ASSETS[symbol];
   const inr = toInr(symbol, amount);
+  const masked = privacyPrefs.hideBalances;
 
   return (
     <button
@@ -90,7 +109,7 @@ export function BalanceCard({
       <div className="flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
           <span
-            className="h-7 w-7 rounded-lg text-white text-[11px] font-bold flex items-center justify-center"
+            className="h-7 w-7 rounded-lg text-white text-[11px] font-bold flex items-center justify-center shrink-0"
             style={{ backgroundColor: meta.color }}
           >
             {meta.symbol.slice(0, 3)}
@@ -105,12 +124,14 @@ export function BalanceCard({
       </div>
 
       <div className="font-mono tabular-nums text-xl font-bold text-slate-900 dark:text-white">
-        {amount.toLocaleString('en-IN', { maximumFractionDigits: 4 })} {meta.symbol}
+        {masked
+          ? `•••••• ${meta.symbol}`
+          : `${amount.toLocaleString('en-IN', { maximumFractionDigits: 4 })} ${meta.symbol}`}
       </div>
 
-      <div className="flex items-center justify-between text-xs font-mono">
+      <div className="flex items-center justify-between text-xs font-mono tabular-nums">
         <span className="text-teal-600 dark:text-teal-400 font-semibold">
-          ≈ {formatInr(inr)}
+          {masked ? '≈ •••••' : `≈ ${formatDisplayFiat(inr, displayCurrency)}`}
         </span>
         {typeof sharePct === 'number' && (
           <span className="text-slate-500">{sharePct}% share</span>
@@ -173,6 +194,7 @@ export function AmountInput({
   maxAmount?: number;
   label?: string;
 }) {
+  const { displayCurrency } = useOnChainOneStore();
   const num = parseFloat(value) || 0;
   const inr = toInr(asset, num);
 
@@ -186,7 +208,7 @@ export function AmountInput({
           <button
             type="button"
             onClick={() => onChange(String(maxAmount))}
-            className="font-mono text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer"
+            className="font-mono tabular-nums text-[11px] font-semibold text-indigo-600 dark:text-indigo-400 hover:underline whitespace-nowrap shrink-0 cursor-pointer"
           >
             Max: {maxAmount.toLocaleString('en-IN', { maximumFractionDigits: 4 })}
           </button>
@@ -205,8 +227,8 @@ export function AmountInput({
           {asset}
         </span>
       </div>
-      <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400">
-        Equivalent: {formatInr(inr)} · Gas: Sponsored
+      <div className="text-[11px] font-mono tabular-nums text-slate-500 dark:text-slate-400">
+        Equivalent: {formatDisplayFiat(inr, displayCurrency)} · Gas: Sponsored
       </div>
     </div>
   );
@@ -256,6 +278,7 @@ export function TxReceiptModal({
   onClose: () => void;
   onViewExplorer: (txHash: string) => void;
 }) {
+  const { displayCurrency } = useOnChainOneStore();
   if (!tx) return null;
   return (
     <div
@@ -298,8 +321,8 @@ export function TxReceiptModal({
           <div className="divide-y divide-slate-200 dark:divide-slate-800">
             <div className="flex justify-between py-2">
               <span className="text-slate-500">Amount</span>
-              <span className="font-mono font-semibold text-slate-900 dark:text-white">
-                {tx.amount.toLocaleString('en-IN')} {tx.asset} (≈ {formatInr(tx.inrEquivalent)})
+              <span className="font-mono tabular-nums font-semibold text-slate-900 dark:text-white">
+                {tx.amount.toLocaleString('en-IN')} {tx.asset} (≈ {formatDisplayFiat(tx.inrEquivalent, displayCurrency)})
               </span>
             </div>
             <div className="flex justify-between py-2">
@@ -316,7 +339,7 @@ export function TxReceiptModal({
             </div>
             <div className="flex justify-between py-2">
               <span className="text-slate-500">Block · Time</span>
-              <span className="font-mono">
+              <span className="font-mono tabular-nums">
                 #{tx.blockNumber} · {tx.timestamp}
               </span>
             </div>
@@ -334,7 +357,7 @@ export function TxReceiptModal({
               onViewExplorer(tx.txHash);
               onClose();
             }}
-            className="w-full h-10 rounded-lg bg-gradient-to-r from-indigo-600 to-teal-600 hover:opacity-95 text-white font-semibold inline-flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full h-10 rounded-lg bg-gradient-to-r from-indigo-600 to-teal-600 hover:opacity-95 text-white font-semibold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
           >
             <span>View on Mock Block Explorer</span>
             <ExternalLink className="h-3.5 w-3.5" />
@@ -364,7 +387,7 @@ export function EmptyState({
         <button
           type="button"
           onClick={onAction}
-          className="mt-2 inline-flex h-9 items-center rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 text-xs font-semibold text-white cursor-pointer"
+          className="mt-2 inline-flex h-9 items-center rounded-lg bg-indigo-600 hover:bg-indigo-700 px-4 text-xs font-semibold text-white whitespace-nowrap shrink-0 cursor-pointer"
         >
           {actionLabel}
         </button>

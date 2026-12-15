@@ -311,17 +311,15 @@ export function OnboardingIdentityView() {
 }
 
 export function TestnetFaucetView() {
-  const { balances, lastFaucetClaimMs, claimDailyFaucet, navigate } = useOnChainOneStore();
+  const { balances, lastFaucetClaimMs, adminConfig, claimDailyFaucet, navigate } = useOnChainOneStore();
   const [claiming, setClaiming] = useState(false);
 
-  const drip: { asset: AssetSymbol; amount: number }[] = [
-    { asset: 'tUSD', amount: 500 },
-    { asset: 'tINR', amount: 25000 },
-    { asset: 'tAED', amount: 1000 },
-    { asset: 'tETH', amount: 0.25 },
-    { asset: 'tBTC', amount: 0.01 },
-    { asset: 'OCO', amount: 500 },
-  ];
+  const drip: { asset: AssetSymbol; amount: number }[] = (
+    ['tUSD', 'tINR', 'tAED', 'tETH', 'tBTC', 'OCO'] as AssetSymbol[]
+  ).map((asset) => ({
+    asset,
+    amount: adminConfig.faucetDripAmounts[asset] ?? 0,
+  }));
 
   const dripChartData = drip.map((d) => ({
     asset: d.asset,
@@ -341,7 +339,10 @@ export function TestnetFaucetView() {
         <div className="space-y-1">
           <div className="inline-flex items-center gap-2 text-xs font-semibold text-teal-100">
             <Droplets className="h-4 w-4" />
-            <span>Base Sepolia Test Faucet (Simulated · Zero Value)</span>
+            <span>
+              Base Sepolia Test Faucet (Simulated · Zero Value)
+              {!adminConfig.faucetEnabled ? ' · PAUSED BY ADMIN' : ''}
+            </span>
           </div>
           <h1 className="text-2xl font-bold">Daily Testnet Funds Faucet</h1>
           <p className="text-xs text-teal-100">
@@ -351,12 +352,18 @@ export function TestnetFaucetView() {
 
         <button
           type="button"
-          disabled={claiming}
+          disabled={claiming || !adminConfig.faucetEnabled}
           onClick={handleClaim}
           className="h-11 px-5 rounded-xl bg-white text-indigo-700 hover:bg-indigo-50 disabled:opacity-60 text-sm font-bold inline-flex items-center justify-center gap-2 whitespace-nowrap shrink-0 cursor-pointer"
         >
           <Droplets className="h-4 w-4" />
-          <span>{claiming ? 'Minting Test Tokens...' : 'Claim Daily Test Funds'}</span>
+          <span>
+            {!adminConfig.faucetEnabled
+              ? 'Faucet Paused by Admin'
+              : claiming
+              ? 'Minting Test Tokens...'
+              : 'Claim Daily Test Funds'}
+          </span>
         </button>
       </div>
 

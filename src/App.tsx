@@ -7,7 +7,9 @@ import {
   OnboardingIdentityView,
   TestnetFaucetView,
 } from './components/modules/OnboardingFaucetModule';
+import { HomeLandingModule } from './components/modules/HomeLandingModule';
 import { HomeMoneyModule } from './components/modules/HomeMoneyModule';
+import { AdminControlCenterModule } from './components/modules/AdminControlCenterModule';
 import { SendPayModule } from './components/modules/SendPayModule';
 import { FreelancerEscrowModule } from './components/modules/FreelancerEscrowModule';
 import {
@@ -36,7 +38,6 @@ import {
   TransparencyModule,
 } from './components/modules/EcosystemExplorerModule';
 import {
-  AdminComplianceModule,
   LearnHelpModule,
   LegalDocView,
   SettingsDeveloperModule,
@@ -70,6 +71,8 @@ export default function App() {
       case 'faucet':
         return <TestnetFaucetView />;
       case 'home':
+        return <HomeLandingModule />;
+      case 'money-account':
         return <HomeMoneyModule onOpenReceipt={setReceiptTx} />;
       case 'send-pay':
         return <SendPayModule />;
@@ -110,7 +113,7 @@ export default function App() {
       case 'settings':
         return <SettingsDeveloperModule />;
       case 'admin':
-        return <AdminComplianceModule />;
+        return <AdminControlCenterModule />;
       case 'terms':
         return <LegalDocView kind="terms" />;
       case 'privacy':
@@ -118,7 +121,7 @@ export default function App() {
       case 'risk':
         return <LegalDocView kind="risk" />;
       default:
-        return <HomeMoneyModule onOpenReceipt={setReceiptTx} />;
+        return <HomeLandingModule />;
     }
   };
 

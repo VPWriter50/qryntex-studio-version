@@ -20,6 +20,9 @@ import {
   SavingsCircle,
   SavingsVault,
   ScheduledPayment,
+  SocialEngagementTask,
+  SocialFollowTask,
+  SocialPostItem,
   SubAccount,
   SupplyChainInvoice,
   SyntheticAsset,
@@ -64,10 +67,10 @@ export const SEED_TRANSACTIONS: LedgerTx[] = [
     blockNumber: 19482315,
     timestamp: '2026-12-15 00:52:10 UTC',
     type: 'Merchant Checkout',
-    title: 'Paid Demo Chai Shop · Masala Chai + Bun Maska',
-    plainReceipt: 'You paid 180 tINR to @chaishop.demo with Sponsored gas (Testnet).',
+    title: 'Paid Demo Merchant Store · Filter Coffee + Almond Cookie',
+    plainReceipt: 'You paid 180 tINR to @localstore.demo with Sponsored gas (Testnet).',
     from: 'aarav.onchain',
-    to: 'chaishop.demo',
+    to: 'localstore.demo',
     asset: 'tINR',
     amount: 180,
     inrEquivalent: 180,
@@ -272,16 +275,16 @@ export const SEED_PAYROLL_APPROVALS: PayrollApproval[] = [
 ];
 
 export const SEED_MERCHANT_PRODUCTS: MerchantProduct[] = [
-  { id: 'PRD-1', name: 'Kadak Masala Chai', description: 'Fresh cardamom & ginger brewed tea', price: 60, asset: 'tINR', category: 'Demo Chai Shop' },
-  { id: 'PRD-2', name: 'Irani Chai + Bun Maska Combo', description: 'Signature Bengaluru street breakfast combo', price: 180, asset: 'tINR', category: 'Demo Chai Shop' },
-  { id: 'PRD-3', name: 'Filter Coffee + Ragi Cookie', description: 'South Indian brass-tumbler filter coffee', price: 140, asset: 'tINR', category: 'Demo Chai Shop' },
+  { id: 'PRD-1', name: 'Artisan Espresso Roast (250g)', description: 'Fresh single-origin Chikmagalur coffee bag', price: 180, asset: 'tINR', category: 'Demo Merchant Store' },
+  { id: 'PRD-2', name: 'Cold Brew + Almond Cookie Combo', description: 'Signature Bengaluru studio café combo', price: 220, asset: 'tINR', category: 'Demo Merchant Store' },
+  { id: 'PRD-3', name: 'Filter Coffee + Ragi Cookie', description: 'South Indian brass-tumbler filter coffee', price: 140, asset: 'tINR', category: 'Demo Merchant Store' },
   { id: 'PRD-4', name: 'Pro API Sandbox Pass (Monthly)', description: 'Testnet merchant webhook simulator tier', price: 15, asset: 'tUSD', category: 'SaaS Demo' },
 ];
 
 export const SEED_MERCHANT_ORDERS: MerchantOrder[] = [
   {
     id: 'ORD-901',
-    productName: 'Irani Chai + Bun Maska Combo',
+    productName: 'Cold Brew + Almond Cookie Combo',
     buyerHandle: 'aarav.onchain',
     amount: 180,
     asset: 'tINR',
@@ -292,12 +295,12 @@ export const SEED_MERCHANT_ORDERS: MerchantOrder[] = [
 ];
 
 export const SEED_WEBHOOKS: WebhookLog[] = [
-  { id: 'WH-01', event: 'checkout.completed', endpoint: 'https://demo-chai.local/webhooks/onchainone', statusCode: 200, timestamp: '00:52:11 UTC' },
-  { id: 'WH-02', event: 'subscription.dunning', endpoint: 'https://demo-chai.local/webhooks/billing', statusCode: 200, timestamp: '00:14:05 UTC' },
+  { id: 'WH-01', event: 'checkout.completed', endpoint: 'https://demo-store.local/webhooks/onchainone', statusCode: 200, timestamp: '00:52:11 UTC' },
+  { id: 'WH-02', event: 'subscription.dunning', endpoint: 'https://demo-store.local/webhooks/billing', statusCode: 200, timestamp: '00:14:05 UTC' },
 ];
 
 export const SEED_SUBSCRIPTIONS: MerchantSubscription[] = [
-  { id: 'SUBS-01', customerHandle: 'rohan.onchain', planName: 'Chai Club Pass (Weekly)', amount: 420, asset: 'tINR', status: 'Active' },
+  { id: 'SUBS-01', customerHandle: 'rohan.onchain', planName: 'Coffee Club Pass (Weekly)', amount: 420, asset: 'tINR', status: 'Active' },
   { id: 'SUBS-02', customerHandle: 'vikram.dev', planName: 'Pro API Sandbox Pass', amount: 15, asset: 'tUSD', status: 'Dunning' },
 ];
 
@@ -411,7 +414,7 @@ export const SEED_SAVINGS_CIRCLES: SavingsCircle[] = [
 export const SEED_QUESTS: QuestItem[] = [
   { id: 'Q-1', title: 'Claim Daily Testnet Faucet', description: 'Top up your Money Account with test stablecoins & OCO.', points: 100, completed: false, targetRoute: 'faucet' },
   { id: 'Q-2', title: 'Send a Peer Payment by @Username', description: 'Send any test amount with Sponsored gas.', points: 150, completed: false, targetRoute: 'send-pay' },
-  { id: 'Q-3', title: 'Buy Masala Chai at Demo Chai Shop', description: 'Complete a merchant gateway checkout.', points: 200, completed: true, targetRoute: 'merchant' },
+  { id: 'Q-3', title: 'Buy Coffee Pack at Demo Merchant Store', description: 'Complete a merchant gateway checkout.', points: 200, completed: true, targetRoute: 'merchant' },
   { id: 'Q-4', title: 'Simulate Cross-Border Remittance', description: 'Trace any of 13 global corridors into India.', points: 200, completed: true, targetRoute: 'remittance' },
   { id: 'Q-5', title: 'Execute a DEX Split-Route Swap', description: 'Swap test assets using the aggregator preview.', points: 250, completed: false, targetRoute: 'dex' },
 ];
@@ -437,7 +440,7 @@ export const CAMPAIGN_TRACKS: CampaignTrack[] = [
     steps: [
       { label: 'Claim Test Faucet Tokens', route: 'faucet' },
       { label: 'Send @username Transfer', route: 'send-pay' },
-      { label: 'Fund a Savings Vault', route: 'home' },
+      { label: 'Fund a Savings Vault', route: 'money-account' },
     ],
   },
   {
@@ -459,9 +462,9 @@ export const CAMPAIGN_TRACKS: CampaignTrack[] = [
     badgeName: 'Genesis Remittance & Commerce Star',
     color: '#0891B2',
     rewardPts: 350,
-    summary: 'Test global corridors into India, pay at Demo Chai Shop, and execute a DEX split-route swap.',
+    summary: 'Test global corridors into India, pay at Demo Merchant Store, and execute a DEX split-route swap.',
     steps: [
-      { label: 'Buy at Demo Chai Shop', route: 'merchant' },
+      { label: 'Buy at Demo Merchant Store', route: 'merchant' },
       { label: 'Compare & Send Remittance', route: 'remittance' },
       { label: 'Run DEX Split-Route Swap', route: 'dex' },
     ],
@@ -478,6 +481,125 @@ export const CAMPAIGN_TRACKS: CampaignTrack[] = [
       { label: 'Run 3-Role Supply Invoice', route: 'supply-chain' },
       { label: 'Review VDA Tax Estimator', route: 'tax' },
     ],
+  },
+];
+
+export const SEED_SOCIAL_FOLLOWS: SocialFollowTask[] = [
+  {
+    id: 'SOC-TW',
+    platform: 'twitter',
+    title: 'Follow OnChainOne on X (Twitter)',
+    channelHandle: '@OnChainOne',
+    url: 'https://x.com/OnChainOne',
+    description: 'Stay updated on Base Sepolia testnet releases, community threads, and builder spotlights.',
+    points: 100,
+    userHandle: '',
+    verified: false,
+  },
+  {
+    id: 'SOC-TG',
+    platform: 'telegram',
+    title: 'Join OnChainOne Official Telegram',
+    channelHandle: 't.me/OnChainOneOfficial',
+    url: 'https://t.me/OnChainOneOfficial',
+    description: 'Connect with testnet builders across all 14 regions, share bug reports, and join weekly calls.',
+    points: 100,
+    userHandle: '',
+    verified: false,
+  },
+  {
+    id: 'SOC-LI',
+    platform: 'linkedin',
+    title: 'Follow OnChainOne on LinkedIn',
+    channelHandle: 'linkedin.com/company/onchainone',
+    url: 'https://www.linkedin.com/company/onchainone',
+    description: 'Follow institutional fintech rails research, payroll case studies, and compliance updates.',
+    points: 100,
+    userHandle: '',
+    verified: false,
+  },
+];
+
+export const SEED_SOCIAL_ENGAGEMENTS: SocialEngagementTask[] = [
+  {
+    id: 'ENG-LIKE',
+    kind: 'like',
+    title: 'Like Official Posts Regularly',
+    description: 'Like official Twitter/X, LinkedIn, and Telegram announcements at least 3 times — keep going past 3x for bonus streak points.',
+    minRequired: 3,
+    count: 0,
+    pointsPerAction: 30,
+    milestoneBonusPts: 120,
+    milestoneClaimed: false,
+  },
+  {
+    id: 'ENG-REPOST',
+    kind: 'repost',
+    title: 'Repost / Share Official Updates',
+    description: 'Repost or forward campaign announcements at least 3 times and continue sharing regularly to earn ongoing Season Points.',
+    minRequired: 3,
+    count: 0,
+    pointsPerAction: 40,
+    milestoneBonusPts: 150,
+    milestoneClaimed: false,
+  },
+  {
+    id: 'ENG-COMMENT',
+    kind: 'comment',
+    title: 'Comment with Feedback Regularly',
+    description: 'Post thoughtful comments or testnet testing feedback at least 3 times and keep engaging on future threads.',
+    minRequired: 3,
+    count: 0,
+    pointsPerAction: 50,
+    milestoneBonusPts: 180,
+    milestoneClaimed: false,
+  },
+];
+
+export const SEED_SOCIAL_POSTS: SocialPostItem[] = [
+  {
+    id: 'POST-01',
+    platform: 'twitter',
+    title: 'Genesis Testnet Season 1 is Live Across 14 Global Regions',
+    excerpt: 'Explore passkey-powered ERC-4337 Money Accounts, freelancer escrow, and 13 remittance corridors with zero real monetary value.',
+    publishedAt: 'Today · Official Thread',
+    url: 'https://x.com/OnChainOne',
+    likedByMe: false,
+    repostedByMe: false,
+    commentedByMe: false,
+  },
+  {
+    id: 'POST-02',
+    platform: 'linkedin',
+    title: 'Introducing Multi-Currency Payroll Streams & MSME Supply Chain Invoices',
+    excerpt: 'See how freelancers, teams, and exporters simulate per-second salary streams and invoice discounting on Base Sepolia.',
+    publishedAt: '2d ago · Company Update',
+    url: 'https://www.linkedin.com/company/onchainone',
+    likedByMe: false,
+    repostedByMe: false,
+    commentedByMe: false,
+  },
+  {
+    id: 'POST-03',
+    platform: 'telegram',
+    title: 'Weekly Testnet Sprint: Community Feedback & Faucet Drop',
+    excerpt: 'Claim your daily test tokens, share your DEX swap route feedback in our Telegram group, and help test our latest features.',
+    publishedAt: '3d ago · Community Pin',
+    url: 'https://t.me/OnChainOneOfficial',
+    likedByMe: false,
+    repostedByMe: false,
+    commentedByMe: false,
+  },
+  {
+    id: 'POST-04',
+    platform: 'twitter',
+    title: 'Privacy-First Smart Accounts: Zero Seed Phrases, 2-of-N Guardians',
+    excerpt: 'Learn how social recovery and strict allowlists protect testnet accounts without ever collecting private keys or IDs.',
+    publishedAt: '5d ago · Security Spotlight',
+    url: 'https://x.com/OnChainOne',
+    likedByMe: false,
+    repostedByMe: false,
+    commentedByMe: false,
   },
 ];
 
@@ -571,12 +693,12 @@ export const LEARN_GUIDES = [
   },
   {
     id: 'guide-6',
-    title: 'Guide 06 · Merchant Gateway, Chai Shop & Webhooks',
+    title: 'Guide 06 · Merchant Gateway, Storefront & Webhooks',
     category: 'Commerce',
     route: 'merchant' as RouteId,
-    summary: 'Complete real-time simulated purchases at Demo Chai Shop, inspect webhook 200 OK logs, issue escrow refunds, and cycle subscription dunning.',
+    summary: 'Complete real-time simulated purchases at Demo Merchant Store, inspect webhook 200 OK logs, issue escrow refunds, and cycle subscription dunning.',
     steps: [
-      'Click "Buy with OnChainOne" on Masala Chai or Filter Coffee.',
+      'Click "Buy with OnChainOne" on Artisan Espresso Roast or Filter Coffee.',
       'Check the Webhook Delivery Log and test "Refund Escrow" on a settled order.',
       'Copy the embeddable <onchainone-checkout> snippet for your storefront.',
     ],
