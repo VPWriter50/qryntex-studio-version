@@ -1,0 +1,6 @@
+{
+  "name": "Meridian Treasury",
+  "description": "Institutional-grade Web3 and fintech treasury infrastructure for multi-chain custody, batch payouts, programmable token streams, and audit compliance.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
